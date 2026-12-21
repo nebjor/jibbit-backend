@@ -11,7 +11,7 @@ E-Mail-Adresse.
 | Mail | An | Auslöser (Event) | Subscriber | Vorlage |
 |---|---|---|---|---|
 | Bestellbestätigung | Kundin | `order.placed` | `order-placed.ts` | `order-confirmation` |
-| Neue Bestellung | Betreiber (`ORDER_NOTIFICATION_TO`), dazu Push über ntfy (`NTFY_URL`) | `order.placed` | `order-placed.ts` | `order-notification` |
+| Neue Bestellung | Betreiber (`ORDER_NOTIFICATION_TO`) | `order.placed` | `order-placed.ts` | `order-notification` |
 | Versandbestätigung | Kundin | `shipment.created` | `shipment-created.ts` | `shipping-confirmation` |
 | Abholbereit (Abholung im Laden) | Kundin | `shipment.created`, wenn die Bestellung abgeholt wird (`docs/abholung-im-laden.md`) | `shipment-created.ts` | `pickup-ready` |
 | Bestellung storniert | Kundin | `order.canceled` | `order-canceled.ts` | `order-canceled` |
@@ -21,7 +21,7 @@ E-Mail-Adresse.
 | Passwort zurücksetzen | Admin-Benutzer | `auth.password_reset` (`actor_type: user`) | `password-reset.ts` | `admin-password-reset` |
 | Einladung ins Admin | neue Mitarbeitende | `invite.created`, `invite.resent` | `invite-created.ts` | `admin-invite` |
 | E-Mail-Adresse korrigiert | Kundin, an die neue Adresse | kein Event: Widget «E-Mail-Adresse korrigieren» im Admin, siehe `docs/kunden-email-aendern.md` | Route `admin/customers/[id]/email` | `customer-email-corrected` |
-| Produktwunsch | Betreiber (`ORDER_NOTIFICATION_TO`), dazu Push über ntfy (`NTFY_URL`) | kein Event: Formular «Nicht gefunden, was du suchst?» im Shop, `POST /store/produktwunsch` | Route `store/produktwunsch` | `produktwunsch` |
+| Produktwunsch | Betreiber (`ORDER_NOTIFICATION_TO`) | kein Event: Formular «Nicht gefunden, was du suchst?» im Shop, `POST /store/produktwunsch` | Route `store/produktwunsch` | `produktwunsch` |
 
 Keine dieser Mails verlinkt oder erwähnt eine Rückgabe oder ein Widerrufsrecht: Beides gibt es nicht (AGB §9).
 
@@ -140,7 +140,7 @@ Die Storefront schickt es per Server Action an `POST /store/produktwunsch`; die 
 
 - **Inhalt der Mail** (Betreff «Produktwunsch aus dem Shop», Klartext und HTML): Wunsch, E-Mail-Adresse (falls
   angegeben, zum Antworten), Kategorie oder Suchbegriff, Seiten-URL, Zeitpunkt. Besuchertext wird im HTML escaped.
-  Die Mail geht an `ORDER_NOTIFICATION_TO`, dazu ein Push über `NTFY_URL`, falls gesetzt.
+  Die Mail geht an `ORDER_NOTIFICATION_TO`.
 - **Grenzen:** Wunsch höchstens 500 Zeichen, E-Mail 254, Kategorie 120, Suchbegriff 200, URL 500.
 - **Rate-Limit** im Arbeitsspeicher (geht beim Neustart verloren): 5 Wünsche pro Stunde und Adresse, 60 pro Stunde
   insgesamt. Darüber und ohne erkennbare Adresse antwortet die Route mit 429. Die Adresse des Besuchers kommt von der

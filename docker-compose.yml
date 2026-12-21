@@ -151,16 +151,15 @@ services:
       STORE_URL: ${STORE_URL:-http://localhost:8000}
       STORE_NAME: ${STORE_NAME:-jibbit}
 
-      # SMTP (Infomaniak oder Resend)
+      # SMTP (Infomaniak Mail)
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-noreply@jibbit.ch}
 
-      # Bestellungen: Betreiber-Mail und ntfy-Push (leer = kein Push)
+      # Bestellungen und Produktwünsche: Mail an den Betreiber
       ORDER_NOTIFICATION_TO: ${ORDER_NOTIFICATION_TO:-joris@jibbit.ch}
-      NTFY_URL: ${NTFY_URL:-}
 
       # Ablageort fuer hochgeladene Produktbilder. Muss mit dem Volume unten
       # uebereinstimmen — die ausfuehrliche Begruendung steht in

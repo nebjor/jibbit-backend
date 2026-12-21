@@ -35,7 +35,7 @@ Ohne strict heissen die Defaults für `SHOP_PRICE_LIST_TITLE` wie in der
 Tabelle (jibbit); mit strict `Aktionspreise <STORE_NAME>`.
 
 Weitere, schon bisher shop-neutrale Variablen (SMTP_*, `SMTP_FROM`,
-`MEDUSA_BACKEND_URL`, `NTFY_URL`, Zahlungs-Provider) stehen in `.env.example`.
+`MEDUSA_BACKEND_URL`, Zahlungs-Provider) stehen in `.env.example`.
 
 ### Zu beachten
 

@@ -4,7 +4,7 @@
 
 import { PostProduktwunschSchema } from "../api/store/produktwunsch/validators"
 import { clientKey } from "../lib/client-key"
-import { renderProduktwunsch, renderProduktwunschPush } from "../lib/produktwunsch"
+import { renderProduktwunsch } from "../lib/produktwunsch"
 import { createRateLimiter } from "../lib/rate-limit"
 
 describe("PostProduktwunschSchema", () => {
@@ -152,12 +152,6 @@ describe("renderProduktwunsch", () => {
     expect(m.text).not.toContain("\u0000")
     expect(m.text).not.toContain("\r")
   })
-
-  it("kürzt den Push", () => {
-    const p = renderProduktwunschPush({ wunsch: "w".repeat(300), kontext: {} })
-    expect(p.message.length).toBeLessThanOrEqual(140)
-    expect(p.title).toBe("Neuer Produktwunsch")
-  })
 })
 
 describe("POST /store/produktwunsch", () => {
@@ -190,7 +184,6 @@ describe("POST /store/produktwunsch", () => {
     jest.isolateModules(() => {
       POST = require("../api/store/produktwunsch/route").POST
     })
-    delete process.env.NTFY_URL
     process.env.ORDER_NOTIFICATION_TO = "shop@jibbit.ch"
   })
 
