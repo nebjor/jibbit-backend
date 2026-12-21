@@ -264,6 +264,18 @@ describe("GET /admin/dashboard/verkauf", () => {
     expect(res.body.abgeschnitten).toBe(true)
   })
 
+  // Regression Dezember 2026 (Medusa 2.22): Ohne «version» und «items.*» kamen
+  // die Positionen ohne Menge zurück, order.total war nur noch der Versand
+  // (Dashboard: CHF 4.50 statt 47.50 für #5). Die Admin-Bestellliste ergänzt
+  // dieselben Felder. Siehe Kommentar bei BESTELL_FELDER.
+  it("fragt «version» und «items.*» ab, damit die Artikelmengen mitkommen", async () => {
+    const graph = jest.fn(async () => ({ data: [] }))
+    const req: any = { query: { von: "2026-10-01", bis: "2026-10-31" }, scope: { resolve: () => ({ graph }) } }
+    await GET(req, antwort())
+    const { fields } = (graph.mock.calls[0] as any[])[0]
+    expect(fields).toEqual(expect.arrayContaining(["version", "items.*", "total", "items.quantity"]))
+  })
+
   it("antwortet 400 bei ungültigem Datum", async () => {
     const req: any = { query: { von: "kaputt" }, scope: { resolve: () => ({ graph: jest.fn() }) } }
     const res = antwort()

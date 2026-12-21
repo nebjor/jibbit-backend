@@ -188,9 +188,20 @@ export type RohBestellung = {
   } | null> | null
 }
 
-/** Felder für query.graph — hier, damit Route und Auswertung zusammenpassen. */
+/**
+ * Felder für query.graph — hier, damit Route und Auswertung zusammenpassen.
+ *
+ * WICHTIG: «version» und «items.*» müssen dabei sein. Ohne sie lieferte
+ * query.graph nach dem Update auf Medusa 2.22 die Positionen ohne Menge (die
+ * Menge liegt auf der versionierten Zeile order_item). Medusa rechnete jede
+ * Position dann mit 0, order.total enthielt nur noch den Versand, und das
+ * Dashboard zeigte pro Bestellung CHF 4.50 (beobachtet Dezember 2026).
+ * Die Admin-Bestellliste (getOrdersListWorkflow) ergänzt genau diese beiden
+ * Felder immer und rechnet korrekt.
+ */
 export const BESTELL_FELDER = [
   "id",
+  "version",
   "display_id",
   "created_at",
   "status",
@@ -202,6 +213,7 @@ export const BESTELL_FELDER = [
   "customer.email",
   "shipping_address.first_name",
   "shipping_address.last_name",
+  "items.*",
   "items.quantity",
   "items.title",
   "items.product_title",
