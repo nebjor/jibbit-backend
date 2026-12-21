@@ -43,9 +43,12 @@ Die Mail geht raus, sobald im Admin ein Fulfillment als versendet markiert wird 
   Event für dieselbe Sendung noch einmal, verschickt das Notification-Modul keine zweite Mail. Ein fehlgeschlagener
   Versuch sperrt nicht.
 - **Fehler** brechen das Versenden im Admin nicht ab. Sie stehen im Log unter `[shipment.created]` oder `[notify]`.
-- **Abholung im Laden:** Dieselbe Aktion («Als versendet markieren») heisst dann «abholbereit». Die Mail sagt
-  «Deine Bestellung … ist abholbereit», nennt Laden und Abholzeiten und keine Sendungsnummer (auch wenn eine
-  eingetragen wurde). Vorlage im Log: `pickup-ready`, derselbe Schlüssel `shipping-confirmation:<Fulfillment-ID>`.
+- **Abholung im Laden:** Hier geht die Mail schon beim **Anlegen des Fulfillments** raus (`order.fulfillment_created`,
+  `backend/src/subscribers/order-fulfillment-created.ts`); bei Versandbestellungen schickt dieses Event nichts. Die
+  Mail sagt «Deine Bestellung … ist abholbereit», nennt Laden und Abholzeiten und keine Sendungsnummer (auch wenn eine
+  eingetragen wurde). Vorlage im Log: `pickup-ready`, derselbe Schlüssel `shipping-confirmation:<Fulfillment-ID>` —
+  ein späteres «Als versendet markieren» schickt darum keine zweite Mail. Fehler stehen im Log unter
+  `[order.fulfillment_created]`.
   Auch die Bestellbestätigung und die Betreiber-Meldung unterscheiden Abholung und Versand. Wie die Abholung erkannt
   wird: `docs/abholung-im-laden.md`.
 

@@ -253,7 +253,7 @@ export function renderOrderNotification(order: OrderView, settings: OrderMailSet
   // Team nichts, der Hinweis «Abholung» dagegen alles: nicht verpacken für
   // die Post, sondern bereitstellen und die Kundin benachrichtigen.
   const where = pickup ? ` – ${PICKUP_LABEL}` : city ? ` (${city})` : ""
-  const pickupNote = `${PICKUP_LABEL}: nicht versenden. Bereitstellen und im Admin als versendet markieren – das schickt die Abholbereit-Mail.`
+  const pickupNote = `${PICKUP_LABEL}: nicht versenden. Bereitstellen und im Admin das Fulfillment anlegen – das schickt die Abholbereit-Mail.`
   // Die volle Lieferadresse, damit das Paket direkt aus der Mail bereitgemacht
   // werden kann. Nur hier in der Mail an den Betreiber, nie im Push: die Mail
   // läuft über denselben Anbieter wie die Bestätigung an die Kundin, die die

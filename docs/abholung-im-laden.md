@@ -50,15 +50,20 @@ Scheitert das Nachladen, gilt die Bestellung als Versand; eine Mail fällt desha
    Die Kundin bekommt die Bestellbestätigung mit «wir melden uns, sobald die Bestellung
    abholbereit ist», Ladenadresse und Abholzeiten.
 2. Ware bereitlegen.
-3. **Als abholbereit melden** = im Admin wie beim Versand: Bestellung → **Fulfillment anlegen** → **«Als versendet
-   markieren»**, Sendungsnummer leer lassen, «Benachrichtigung senden» eingeschaltet lassen. Medusa löst
-   `shipment.created` aus, der Subscriber erkennt die Abholung und schickt statt der Versandbestätigung die
+3. **Als abholbereit melden** = Bestellung → **Fulfillment anlegen** («Artikel erfüllen» → «Erfüllung erstellen»),
+   «Benachrichtigung senden» eingeschaltet lassen. Ein Klick genügt: Medusa löst `order.fulfillment_created` aus, der
+   Subscriber (`backend/src/subscribers/order-fulfillment-created.ts`) erkennt die Abholung und schickt die
    **Abholbereit-Mail** (`pickup-ready`): Artikel, Laden, Abholzeiten, «Bestellbestätigung mitnehmen», keine
-   Sendungsnummer.
-4. Kundin holt ab. Medusa hat dafür keinen eigenen Zustand; die Bestellung gilt nach Schritt 3 als «fulfilled».
+   Sendungsnummer. Bei Versandbestellungen schickt dieser Schritt nichts; dort kommt die Versandbestätigung erst mit
+   «Als versendet markieren».
+4. **«Als versendet markieren» ist bei Abholung optional** und schickt keine zweite Mail: Beide Subscriber senden unter
+   demselben Schlüssel `shipping-confirmation:<Fulfillment-ID>`, das Notification-Modul verschickt pro Schlüssel nur
+   einmal. Ausnahme: War «Benachrichtigung senden» beim Fulfillment aus (oder ist der Versand der Mail gescheitert),
+   holt «Als versendet markieren» mit eingeschalteter Benachrichtigung die Abholbereit-Mail nach.
+5. Kundin holt ab. Medusa hat dafür keinen eigenen Zustand; die Bestellung gilt nach Schritt 3 als «fulfilled».
 
-Es gibt in Medusa 2.13 keinen Knopf «abholbereit» — «Als versendet markieren» ist dieser Knopf. Wer das später sauberer
-will, baut ein Admin-Widget, das denselben Workflow (`createOrderShipmentWorkflow`) mit anderer Beschriftung ausführt.
+Es gibt in Medusa keinen Knopf «abholbereit» — bei einer Abholbestellung ist «Fulfillment anlegen» dieser Knopf. Laden,
+Rendern und Senden der Mail teilen sich beide Subscriber in `backend/src/lib/shipment-mail.ts`.
 
 ## Lieferadresse einer Abholbestellung
 

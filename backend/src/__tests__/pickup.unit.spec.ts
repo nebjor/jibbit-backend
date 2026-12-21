@@ -185,7 +185,7 @@ describe("Betreiber-Meldung bei Abholung", () => {
     expect(mail.text).toContain("Kunde: Anna Muster, anna@example.ch – Abholung im Laden")
     expect(mail.text).not.toContain("(8404 Winterthur)")
     expect(mail.text).toContain("nicht versenden")
-    expect(mail.html).toContain("als versendet markieren")
+    expect(mail.html).toContain("das Fulfillment anlegen")
     // Die «Lieferadresse» einer Abholung ist der Laden selbst — nicht anzeigen.
     expect(mail.text).not.toContain("Lieferadresse")
     expect(mail.html).not.toContain("Lieferadresse")
