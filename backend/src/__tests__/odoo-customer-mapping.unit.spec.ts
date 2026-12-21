@@ -12,8 +12,8 @@
 import {
   OdooPartner,
   normalizeEmail,
-  pickWinner,
   planCustomerImport,
+  rankGroup,
   splitName,
 } from "../scripts/odoo-customer-mapping"
 
@@ -340,8 +340,8 @@ describe("Dublettenerkennung", () => {
     const alt = partner({ id: 30, name: "Elin Roth", email: "elin@beispiel.example", active: false })
     const neu = partner({ id: 31, name: "Elin Roth", email: "elin@beispiel.example" })
 
-    expect(pickWinner([alt, neu]).id).toBe(31)
-    expect(pickWinner([neu, alt]).id).toBe(31)
+    expect(rankGroup([alt, neu])[0].id).toBe(31)
+    expect(rankGroup([neu, alt])[0].id).toBe(31)
   })
 
   it("entscheidet unabhängig von der Reihenfolge im Export", () => {
