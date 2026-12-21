@@ -5,9 +5,9 @@
  * wurde. Sie kann die ganze Bestellung enthalten oder nur einen Teil davon;
  * die Mail nennt deshalb die Artikel der SENDUNG, nicht die der Bestellung.
  *
- * Bei Abholung im Laden (order.pickup, siehe ./pickup.ts) ist dieselbe
- * Admin-Aktion «Als versendet markieren» das Signal «abholbereit»: Die Mail
- * sagt dann, dass die Bestellung im Laden bereitliegt, nennt Adresse und
+ * Bei Abholung im Laden (order.pickup, siehe ./pickup.ts) ist schon das
+ * Anlegen des Fulfillments das Signal «abholbereit» (./shipment-mail.ts): Die
+ * Mail sagt dann, dass die Bestellung im Laden bereitliegt, nennt Adresse und
  * Abholzeiten und keine Sendungsnummer.
  */
 
