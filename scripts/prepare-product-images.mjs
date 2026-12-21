@@ -3,7 +3,7 @@
  * Produktfotos aus dem kDrive in web-taugliche Varianten umrechnen.
  *
  *   node scripts/prepare-product-images.mjs \
- *     "/mnt/c/Users/jnebe/kDrive/jibbit/Media/Produktfotos" \
+ *     "<Ordner mit den Originalfotos>" \
  *     backend/media/produktbilder \
  *     backend/media/product-images.json
  *

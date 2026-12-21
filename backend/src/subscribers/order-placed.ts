@@ -1,5 +1,6 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework/subscribers"
 import { getShopConfig } from "../lib/shop-config"
+import { publicUrl } from "../lib/public-urls"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { describeError, sendEmail } from "../lib/notify"
 import {
@@ -66,7 +67,7 @@ export default async function orderPlacedHandler({
   const current = order
   const settings: OrderMailSettings = {
     storeName: getShopConfig().storeName,
-    backendUrl: process.env.MEDUSA_BACKEND_URL || "http://localhost:9000",
+    backendUrl: publicUrl("MEDUSA_BACKEND_URL"),
   }
   const mail = { trigger: "order.placed", resourceId: current.id, data: { order_id: current.id } }
 

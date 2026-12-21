@@ -17,8 +17,9 @@
  * wandern sie ans Produkt (das Widget räumt die Varianten-Schlüssel dabei
  * ab). Von den Metadaten lesen drei Abnehmer:
  *
- *   - das Admin-Widget an der Produktseite (src/admin/widgets/nachschub-widget.tsx)
- *   - die Admin-Seite «Nachschub»          (src/admin/routes/nachschub/page.tsx)
+ *   - das Admin-Widget an der Produktseite (src/admin/widgets/_disabled/nachschub-widget.tsx)
+ *   - die Admin-Seite «Nachschub»          (src/admin/routes/_nachschub/page.tsx)
+ *     (beide derzeit abgeschaltet, siehe src/admin/NACHSCHUB-ABGESCHALTET.md)
  *   - der Bericht fürs Terminal            (src/scripts/nachschub-report.ts)
  *
  * Dieses Modul ist bewusst rein (keine Datenbank, kein Medusa-Import): die

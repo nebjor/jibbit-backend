@@ -81,6 +81,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 
 import { applyHint, parseScriptArgs, resolveRunMode } from "./script-args"
+import { LOOPBACK_HOSTS, publicUrl } from "../lib/public-urls"
 
 /** Welche Varianten prepare-product-images.mjs erzeugt, in Reihenfolge der Suche. */
 const FALLBACK_EXTENSIONS = [".jpg", ".png"]
@@ -111,9 +112,6 @@ type ProductRow = {
   images: { url: string }[] | null
 }
 
-/** Hostnamen, die nur auf der Maschine selbst gelten. */
-const LOOPBACK = ["localhost", "127.0.0.1", "0.0.0.0", "::1", "medusa"]
-
 /**
  * Die URL, unter der die Bilder später abrufbar sein werden — und die
  * einzige Angabe in diesem Lauf, die sich HINTERHER NICHT MEHR KORRIGIEREN
@@ -125,9 +123,9 @@ const LOOPBACK = ["localhost", "127.0.0.1", "0.0.0.0", "::1", "medusa"]
  * neu hochgeladen werden — kein Update-Script repariert das, weil die alten
  * Dateien unter alten Schlüsseln im Dateispeicher liegen bleiben.
  *
- * Deshalb hier eine harte Prüfung statt eines Satzes in der Anleitung: der
- * Default des Providers ist `http://localhost:9000/static`, und der greift
- * still, wenn MEDUSA_BACKEND_URL in der .env fehlt.
+ * Deshalb hier eine harte Prüfung statt eines Satzes in der Anleitung: ohne
+ * MEDUSA_BACKEND_URL gilt die lokale Entwicklungsinstanz (localhost:9000), und
+ * die greift ausserhalb von Produktion still.
  */
 function checkBackendUrl(allowInternal: boolean): { base: string; error?: string } {
   const raw = process.env.MEDUSA_BACKEND_URL
@@ -135,10 +133,10 @@ function checkBackendUrl(allowInternal: boolean): { base: string; error?: string
 
   if (!raw?.trim()) {
     return {
-      base: "http://localhost:9000/static",
+      base: `${publicUrl("MEDUSA_BACKEND_URL")}/static`,
       error: isProduction
         ? "MEDUSA_BACKEND_URL ist nicht gesetzt. Die Bild-URLs wuerden auf " +
-          "http://localhost:9000 zeigen und waeren von aussen nicht abrufbar."
+          "localhost zeigen und waeren von aussen nicht abrufbar."
         : undefined,
     }
   }
@@ -159,14 +157,14 @@ function checkBackendUrl(allowInternal: boolean): { base: string; error?: string
 
   const base = `${raw.replace(/\/+$/, "")}/static`
 
-  if (isProduction && LOOPBACK.includes(url.hostname)) {
+  if (isProduction && LOOPBACK_HOSTS.includes(url.hostname)) {
     return {
       base,
       error:
         `MEDUSA_BACKEND_URL zeigt auf "${url.hostname}" — das gilt nur ` +
         "innerhalb der Maschine bzw. des Docker-Netzes. Browser koennten die " +
         "Bilder nie laden. Erwartet wird die oeffentliche Adresse, etwa " +
-        "https://api-test.jibbit.ch.",
+        "https://api.jibbit.ch.",
     }
   }
 

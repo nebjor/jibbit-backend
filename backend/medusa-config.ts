@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
+import { publicUrl, publicUrlProblems } from './src/lib/public-urls'
 import { buildRedisModules } from './src/lib/redis-modules'
 import {
   buildZahlsProviderOptions,
@@ -46,11 +47,10 @@ const uploadDir = process.env.MEDUSA_UPLOAD_DIR || join(process.cwd(), 'static')
  * Absolute URL, unter der die Bilder später abrufbar sind. Sie wird beim
  * Upload in die Datenbank geschrieben und ist danach nicht mehr aus der
  * Umgebung korrigierbar — ein falscher Wert bedeutet, alle Bilder neu
- * hochzuladen. Der Default zeigt auf die lokale Entwicklungsinstanz.
+ * hochzuladen. Ohne Wert gilt die lokale Entwicklungsinstanz; in Produktion
+ * bricht der Start dann ab (siehe unten).
  */
-const fileBackendUrl = `${(
-  process.env.MEDUSA_BACKEND_URL || 'http://localhost:9000'
-).replace(/\/+$/, '')}/static`
+const fileBackendUrl = `${publicUrl('MEDUSA_BACKEND_URL')}/static`
 
 /**
  * zahls.ch über das OFFIZIELLE Plugin (@zahls/medusa-plugin).
@@ -110,6 +110,9 @@ if (!zahlsConfigured) {
   console.warn(zahlsHinweise.map((h) => `[zahls.ch] ${h}`).join('\n'))
 }
 
+/** `medusa build` lädt diese Datei auch, ohne die Umgebung des Servers. */
+const isBuild = process.argv.includes('build')
+
 /**
  * Session-Secrets. Kein Fallback wie "supersecret" mehr: ein vergessener Wert
  * hätte in Produktion mit einem öffentlich bekannten Schlüssel Tokens und
@@ -120,7 +123,6 @@ if (!zahlsConfigured) {
 function requireSecret(name: 'JWT_SECRET' | 'COOKIE_SECRET'): string {
   const value = process.env[name]
   if (value) return value
-  const isBuild = process.argv.includes('build')
   if (process.env.NODE_ENV === 'production' && !isBuild) {
     throw new Error(
       `[Sicherheit] ${name} ist nicht gesetzt. In Produktion ist das Pflicht — ` +
@@ -131,6 +133,22 @@ function requireSecret(name: 'JWT_SECRET' | 'COOKIE_SECRET'): string {
     console.warn(`[Sicherheit] ${name} nicht gesetzt — nutze unsicheren Dev-Wert. Nur lokal erlaubt.`)
   }
   return `insecure-dev-only-${name.toLowerCase()}`
+}
+
+/**
+ * Öffentliche Adressen. Fehlen sie in Produktion, fiele alles still auf
+ * localhost zurück: zahls.ch schickte Kunden nach dem Bezahlen dorthin, die
+ * Links in den E-Mails wären tot, und Bild-URLs mit localhost blieben
+ * dauerhaft in der Datenbank. Siehe src/lib/public-urls.ts.
+ */
+if (process.env.NODE_ENV === 'production' && !isBuild) {
+  const probleme = publicUrlProblems(process.env)
+  if (probleme.length) {
+    throw new Error(
+      `[Konfiguration] ${probleme.join(' ')} In Produktion sind STORE_URL und ` +
+        `MEDUSA_BACKEND_URL Pflicht, etwa https://jibbit.ch und https://api.jibbit.ch.`
+    )
+  }
 }
 
 module.exports = defineConfig({

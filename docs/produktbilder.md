@@ -49,7 +49,7 @@ Produktdaten-Feeds nicht.
 ```bash
 npm install          # sharp ist devDependency der Repository-Wurzel
 node scripts/prepare-product-images.mjs \
-  "/mnt/c/Users/jnebe/kDrive/jibbit/Media/Produktfotos" \
+  "<Ordner mit den Originalfotos>" \
   backend/media/produktbilder \
   backend/media/product-images.json
 ```

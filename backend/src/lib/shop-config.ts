@@ -16,6 +16,8 @@
  * setzen können; die Kosten sind ein paar String-Operationen.
  */
 
+import { publicUrl } from "./public-urls"
+
 export type ShopEnv = Record<string, string | undefined>
 
 export interface ShopConfig {
@@ -108,7 +110,7 @@ export function loadShopConfig(env: ShopEnv = process.env): ShopConfig {
   const name = storeName as string
   return {
     storeName: name,
-    storeUrl: (storeUrl ?? "http://localhost:8000").replace(/\/+$/, ""),
+    storeUrl: publicUrl("STORE_URL", { STORE_URL: storeUrl }),
     contactEmail: contactEmail as string,
     orderNotificationTo: recipients.length ? recipients : [JIBBIT_DEFAULTS.orderNotificationTo],
     pickupAddressLines: list(pickupRaw, "|"),

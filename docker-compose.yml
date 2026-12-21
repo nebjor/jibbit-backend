@@ -110,8 +110,9 @@ services:
       ADMIN_CORS: ${ADMIN_CORS:-http://localhost:5173,http://localhost:9000}
       AUTH_CORS: ${AUTH_CORS:-http://localhost:5173,http://localhost:8000}
 
-      # Medusa
-      MEDUSA_BACKEND_URL: ${MEDUSA_BACKEND_URL:-http://localhost:9000}
+      # Medusa. Oeffentliche Adresse fuer Bild-URLs und Admin-Links in den
+      # Mails; kein localhost-Default, der griffe sonst still.
+      MEDUSA_BACKEND_URL: ${MEDUSA_BACKEND_URL:?MEDUSA_BACKEND_URL muss gesetzt sein, etwa https://api.jibbit.ch}
 
       # Session-Secrets: ohne diese Werte kennt medusa-config.ts
       # keinen Fallback mehr — in Produktion bricht medusa-config.ts den Start ab.
@@ -148,7 +149,7 @@ services:
       # Passwort-zurücksetzen-E-Mail. Der Link wird bewusst NICHT aus dem
       # Host-Header gebaut: sonst liesse sich per gefälschtem Host eine echte
       # E-Mail von uns mit fremdem Ziel-Link auslösen.
-      STORE_URL: ${STORE_URL:-http://localhost:8000}
+      STORE_URL: ${STORE_URL:?STORE_URL muss gesetzt sein, etwa https://jibbit.ch}
       STORE_NAME: ${STORE_NAME:-jibbit}
 
       # SMTP (Infomaniak Mail)
