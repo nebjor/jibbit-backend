@@ -1,5 +1,6 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework/subscribers"
 import { getShopConfig } from "../lib/shop-config"
+import { publicUrl } from "../lib/public-urls"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { describeError, sendEmail } from "../lib/notify"
 import {
@@ -81,7 +82,7 @@ export default async function orderCanceledHandler({
         to,
         template: "order-canceled-notification",
         content: renderOrderCanceledNotification(current, {
-          backendUrl: process.env.MEDUSA_BACKEND_URL || "http://localhost:9000",
+          backendUrl: publicUrl("MEDUSA_BACKEND_URL"),
         }),
         // Position statt Adresse: Der Schlüssel steht in der Datenbank.
         idempotencyKey: `order-canceled-notification:${current.id}:${index}`,

@@ -20,6 +20,8 @@
  * beim Start als Warnung geloggt wird (siehe medusa-config.ts).
  */
 
+import { publicUrl } from "./public-urls"
+
 export interface ZahlsPluginEnv {
   ZAHLS_INSTANCE?: string
   ZAHLS_API_KEY?: string
@@ -232,7 +234,7 @@ export function zahlsEnvHinweise(env: ZahlsPluginEnv): string[] {
  * massgeblich ist ohnehin der Webhook, nie der Redirect.
  */
 export function buildZahlsProviderOptions(env: ZahlsPluginEnv) {
-  const storeUrl = (env.STORE_URL || "http://localhost:8000").replace(/\/+$/, "")
+  const storeUrl = publicUrl("STORE_URL", env)
   return {
     apiKey: env.ZAHLS_API_KEY,
     instance: env.ZAHLS_INSTANCE,
