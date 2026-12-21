@@ -187,6 +187,9 @@ describe("Betreiber-Meldung bei Abholung", () => {
     expect(mail.text).not.toContain("(8404 Winterthur)")
     expect(mail.text).toContain("nicht versenden")
     expect(mail.html).toContain("als versendet markieren")
+    // Die «Lieferadresse» einer Abholung ist der Laden selbst — nicht anzeigen.
+    expect(mail.text).not.toContain("Lieferadresse")
+    expect(mail.html).not.toContain("Lieferadresse")
 
     const shipping = renderOrderNotification(shippingOrder, settings)
     expect(shipping.subject).toBe("Neue Bestellung #2001 – CHF 45.50")
