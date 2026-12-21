@@ -14,6 +14,7 @@ import { sperreAlsGeliefertMarkieren } from "../lib/zugestellt-schutz"
 import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/validators"
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
 import { PostProduktwunschSchema } from "./store/produktwunsch/validators"
+import { PostAusverkauftAnfrageSchema } from "./store/ausverkauft-anfrage/validators"
 import { PostBestellungLoeschenSchema } from "./admin/orders/[id]/loeschen/validators"
 
 const addressSchema = z.object({
@@ -146,6 +147,12 @@ export default defineMiddlewares({
       matcher: "/store/produktwunsch",
       method: "POST",
       middlewares: [validateAndTransformBody(PostProduktwunschSchema)],
+    },
+    {
+      // Anfrage für ausverkaufte Artikel, siehe docs/e-mails.md.
+      matcher: "/store/ausverkauft-anfrage",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostAusverkauftAnfrageSchema)],
     },
     {
       matcher: "/store/customers/me/addresses",

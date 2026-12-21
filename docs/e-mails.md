@@ -22,6 +22,7 @@ E-Mail-Adresse.
 | Einladung ins Admin | neue Mitarbeitende | `invite.created`, `invite.resent` | `invite-created.ts` | `admin-invite` |
 | E-Mail-Adresse korrigiert | Kundin, an die neue Adresse | kein Event: Widget «E-Mail-Adresse korrigieren» im Admin, siehe `docs/kunden-email-aendern.md` | Route `admin/customers/[id]/email` | `customer-email-corrected` |
 | Produktwunsch | Betreiber (`ORDER_NOTIFICATION_TO`) | kein Event: Formular «Nicht gefunden, was du suchst?» im Shop, `POST /store/produktwunsch` | Route `store/produktwunsch` | `produktwunsch` |
+| Anfrage für ausverkauften Artikel | Betreiber (`ORDER_NOTIFICATION_TO`) | kein Event: «Nachbestellung anfragen» auf der Produktseite, `POST /store/ausverkauft-anfrage` | Route `store/ausverkauft-anfrage` | `ausverkauft-anfrage` |
 
 Keine dieser Mails verlinkt oder erwähnt eine Rückgabe oder ein Widerrufsrecht: Beides gibt es nicht (AGB §9).
 
@@ -151,6 +152,37 @@ Die Storefront schickt es per Server Action an `POST /store/produktwunsch`; die 
   Storefront im Header `x-jibbit-client-ip`, sonst aus `x-forwarded-for`.
 - **Fehler:** Ging keine Mail raus (SMTP), antwortet die Route mit 502 und die Storefront zeigt eine freundliche
   Meldung. Im Log steht nur «[produktwunsch] gesendet» oder «[produktwunsch] nicht versendet», nie Wunsch oder Adresse.
+
+## Anfrage für ausverkaufte Artikel
+
+Sind auf einer Produktseite ALLE Varianten ausverkauft, zeigt die Storefront statt der ausgegrauten Auswahl den Knopf
+«Nachbestellung anfragen». Die Kundin wählt (bei mehreren Varianten) die Variante, gibt eine Menge ein und schickt mit
+«Unverbindlich bestellen» ab — sie bezahlt nichts, es entsteht keine Bestellung. Die Storefront schickt die Anfrage per
+Server Action an `POST /store/ausverkauft-anfrage` (`backend/src/api/store/ausverkauft-anfrage/`, Logik in
+`backend/src/lib/ausverkauft-anfrage.ts`); die Route antwortet mit 204.
+
+- **Antwortadresse:** Angemeldet kommt sie aus dem Kundenkonto (die Storefront schickt das Sitzungstoken mit, eine
+  mitgeschickte Adresse wird ignoriert). Als Gast ist das E-Mail-Feld Pflicht. Die Mail hat kein Reply-To, die Adresse
+  steht als `mailto:`-Link in der Mail.
+- **Inhalt der Mail** (Betreff «Nachbestell-Anfrage: <Artikel> (<Variante>) – <Menge> Stk.», die Variante nur bei
+  mehreren Varianten; Klartext und HTML): Artikel, Variante, SKU, Menge, E-Mail-Adresse, Gast oder Kundenkonto (mit Name
+  und Link aufs Konto im Admin), Link auf den Artikel im Admin und im Shop, Zeitpunkt. Titel, Variante und SKU lädt die
+  Route aus der Datenbank, der Browser schickt nur IDs.
+- **Prüfungen:** Menge 1–100 (ganze Zahl), E-Mail höchstens 254 Zeichen, IDs im Medusa-Format. Unbekannter, nicht
+  veröffentlichter oder nicht im Verkaufskanal liegender Artikel: 404. Variante passt nicht zum Artikel oder fehlt bei
+  mehreren Varianten: 400. Ist mindestens eine Variante vorrätig: 409 (die Storefront meldet «wieder verfügbar»).
+- **Grenzen** im Arbeitsspeicher (beginnen beim Neustart von vorn):
+  - 5 Anfragen pro Stunde und Besucher-Adresse (jeder Aufruf zählt); ohne erkennbare Adresse 429;
+  - dieselbe Anfrage (Adresse + Artikel oder E-Mail + Artikel) innerhalb von 24 Stunden: Antwort 204, aber keine zweite
+    Mail;
+  - 5 Anfragen pro Tag und E-Mail-Adresse;
+  - 20 Mails pro Stunde für alle zusammen.
+
+  Darüber antwortet die Route mit 429 und `Retry-After`. Dazu kommt in der Storefront ein Honigtopf-Feld: Ist es
+  ausgefüllt, zeigt sie den Dank, schickt aber nichts.
+- **Fehler:** Ging keine Mail raus (SMTP), antwortet die Route mit 502; eine Doppelsperre entsteht dann nicht. Im Log
+  steht nur «[ausverkauft-anfrage] gesendet», «nicht versendet» oder «doppelt, keine Mail», jeweils mit der Produkt-ID,
+  nie die E-Mail-Adresse.
 
 ## Was noch fehlt
 
