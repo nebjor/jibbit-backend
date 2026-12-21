@@ -9,6 +9,7 @@ import { z } from "@medusajs/framework/zod"
 
 import { sammleNachschubMetadataFehler } from "../lib/nachschub"
 import { schuetzePreistabelle } from "../lib/preistabelle-schutz"
+import { sperreVersendetBeiAbholung } from "../lib/abholung-schutz"
 import { sperreAlsGeliefertMarkieren } from "../lib/zugestellt-schutz"
 import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/validators"
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
@@ -127,6 +128,13 @@ export default defineMiddlewares({
       matcher: "/admin/orders/:id/fulfillments/:fulfillment_id/mark-as-delivered",
       method: "POST",
       middlewares: [sperreAlsGeliefertMarkieren],
+    },
+    {
+      // Abholbestellungen: «Wurde abgeholt» statt «Als versendet markieren»,
+      // siehe lib/abholung-schutz.ts. Versandbestellungen laufen durch.
+      matcher: "/admin/orders/:id/fulfillments/:fulfillment_id/shipments",
+      method: "POST",
+      middlewares: [sperreVersendetBeiAbholung],
     },
     {
       matcher: "/admin/customers/:id/addresses",

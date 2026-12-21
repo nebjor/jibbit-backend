@@ -3,7 +3,10 @@ import { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/fra
 /**
  * «Als geliefert markieren» wird bewusst nicht benutzt: Die Inhaberin weiss,
  * wann sie versendet hat («Als versendet markieren»), nicht aber, wann die
- * Post zustellt. Das Dashboard bietet die Aktion trotzdem an; Admin-
+ * Post zustellt. Abholbestellungen werden mit «Wurde abgeholt» abgeschlossen
+ * (./abholung.ts): Das setzt zwar ebenfalls «geliefert», läuft aber über eine
+ * eigene Route, die Medusas Workflow direkt aufruft — diese Sperre betrifft
+ * sie nicht. Das Dashboard bietet die Aktion trotzdem an; Admin-
  * Erweiterungen können eingebaute Schaltflächen in Medusa 2.13 nicht
  * ausblenden. Das Widget `zugestellt-ausblenden` versteckt den Knopf, diese
  * Middleware ist der Riegel dahinter: Die Route
@@ -13,7 +16,7 @@ import { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/fra
  */
 export const ZUGESTELLT_NICHT_VERWENDET =
   "«Als geliefert markieren» wird in diesem Shop nicht verwendet. " +
-  "Bitte «Als versendet markieren» benutzen."
+  "Versand: «Als versendet markieren», Abholung im Laden: «Wurde abgeholt»."
 
 export function sperreAlsGeliefertMarkieren(
   _req: MedusaRequest,

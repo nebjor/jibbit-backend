@@ -12,10 +12,12 @@ import { sendShipmentMail } from "../lib/shipment-mail"
  *
  * Abholung im Laden: Die Abholbereit-Mail geht schon beim Anlegen des
  * Fulfillments raus (./order-fulfillment-created.ts). «Als versendet markieren»
- * ist dort optional und schickt nichts mehr — derselbe Schlüssel
- * `shipping-confirmation:<Fulfillment-ID>` verhindert die zweite Mail. War die
- * Benachrichtigung beim Fulfillment abgewählt, holt dieser Subscriber die
- * Abholbereit-Mail nach. Laden, Rendern und Senden: ../lib/shipment-mail.ts.
+ * ist bei Abholbestellungen gesperrt (../lib/abholung-schutz.ts), abgeschlossen
+ * wird mit «Wurde abgeholt». Kommt `shipment.created` trotzdem (die Sperre
+ * lässt bei einem Datenbankfehler durch), verhindert derselbe Schlüssel
+ * `shipping-confirmation:<Fulfillment-ID>` eine zweite Abholbereit-Mail.
+ * Eine verpasste Abholbereit-Mail holt dieser Weg NICHT mehr nach, siehe
+ * docs/abholung-im-laden.md. Laden, Rendern und Senden: ../lib/shipment-mail.ts.
  */
 
 type ShipmentCreatedEvent = {

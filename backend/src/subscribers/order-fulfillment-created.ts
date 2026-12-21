@@ -5,7 +5,9 @@ import { sendShipmentMail } from "../lib/shipment-mail"
 /**
  * Abholbereit-Mail an die Kundin, sobald im Admin für eine Abholbestellung
  * ein Fulfillment angelegt wird («Artikel erfüllen» → «Erfüllung erstellen»).
- * Ein Klick genügt; «Als versendet markieren» braucht es dafür nicht mehr.
+ * Ein Klick genügt. «Als versendet markieren» gibt es bei Abholbestellungen
+ * nicht (gesperrt, ../lib/abholung-schutz.ts); holt die Kundin ab, folgt
+ * «Wurde abgeholt» (Widget `abholung`).
  *
  * `order.fulfillment_created` kommt aus Medusas
  * `createOrderFulfillmentWorkflow` mit `order_id`, `fulfillment_id` und
@@ -15,9 +17,8 @@ import { sendShipmentMail } from "../lib/shipment-mail"
  * bisher erst mit «Als versendet markieren» (./shipment-created.ts).
  *
  * Beide Subscriber senden unter `shipping-confirmation:<Fulfillment-ID>`; ein
- * späteres «Als versendet markieren» für dasselbe Fulfillment schickt darum
- * keine zweite Abholbereit-Mail. Nichts hier darf das Fulfillment im Admin
- * scheitern lassen.
+ * `shipment.created` für dasselbe Fulfillment schickt darum keine zweite
+ * Abholbereit-Mail. Nichts hier darf das Fulfillment im Admin scheitern lassen.
  */
 
 type OrderFulfillmentCreatedEvent = {

@@ -12,7 +12,9 @@
  * Bricht, wenn Medusa die Schlüssel umbenennt; dann ist der Knopf wieder
  * sichtbar, wirkungslos bleibt er dank Middleware
  * (src/lib/zugestellt-schutz.ts, Antwort 403).
- * «Als versendet markieren» hat eine andere Beschriftung und bleibt.
+ * «Als versendet markieren» hat eine andere Beschriftung und bleibt — bei
+ * Versandbestellungen. Bei Abholbestellungen blendet ihn das Widget
+ * `abholung` aus und bietet «Wurde abgeholt» an (./abholung-widget.tsx).
  */
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { useEffect } from "react"

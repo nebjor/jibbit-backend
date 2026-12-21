@@ -46,8 +46,9 @@ Die Mail geht raus, sobald im Admin ein Fulfillment als versendet markiert wird 
 - **Abholung im Laden:** Hier geht die Mail schon beim **Anlegen des Fulfillments** raus (`order.fulfillment_created`,
   `backend/src/subscribers/order-fulfillment-created.ts`); bei Versandbestellungen schickt dieses Event nichts. Die
   Mail sagt «Deine Bestellung … ist abholbereit», nennt Laden und Abholzeiten und keine Sendungsnummer (auch wenn eine
-  eingetragen wurde). Vorlage im Log: `pickup-ready`, derselbe Schlüssel `shipping-confirmation:<Fulfillment-ID>` —
-  ein späteres «Als versendet markieren» schickt darum keine zweite Mail. Fehler stehen im Log unter
+  eingetragen wurde). Vorlage im Log: `pickup-ready`, derselbe Schlüssel `shipping-confirmation:<Fulfillment-ID>`.
+  «Als versendet markieren» ist bei Abholbestellungen gesperrt; abgeschlossen wird mit «Wurde abgeholt» (ohne Mail).
+  Verpasste Abholbereit-Mail: `docs/abholung-im-laden.md`. Fehler stehen im Log unter
   `[order.fulfillment_created]`.
   Auch die Bestellbestätigung und die Betreiber-Meldung unterscheiden Abholung und Versand. Wie die Abholung erkannt
   wird: `docs/abholung-im-laden.md`.
