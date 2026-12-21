@@ -45,7 +45,7 @@
  *  5. Mehrere Partner mit derselben E-Mail werden zu einem Kunden
  *     zusammengeführt (Firma + Ansprechperson ist der Normalfall, doppelt
  *     erfasste Privatkunden der Ärgerfall). Welcher Datensatz gewinnt, regelt
- *     `pickWinner` — deterministisch, damit zwei Läufe dasselbe Ergebnis
+ *     `rankGroup` — deterministisch, damit zwei Läufe dasselbe Ergebnis
  *     liefern.
  *
  *  6. Adressen ohne Ländercode werden verworfen. Medusa braucht für Versand
@@ -336,10 +336,6 @@ export function byPrecedence(a: OdooPartner, b: OdooPartner): number {
  */
 export function rankGroup(group: OdooPartner[]): OdooPartner[] {
   return [...group].sort(byPrecedence)
-}
-
-export function pickWinner(group: OdooPartner[]): OdooPartner {
-  return rankGroup(group)[0]
 }
 
 // ─── Adressen ────────────────────────────────────────────────────────────────

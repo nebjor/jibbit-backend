@@ -1,4 +1,4 @@
-import type { EmailContent, PushMessage } from "./notify"
+import type { EmailContent } from "./notify"
 import { adminUrl, escapeHtml, formatChf } from "./email-format"
 import { isPickupOrder } from "./pickup"
 
@@ -104,10 +104,6 @@ function lines(order: OrderView): Line[] {
       unitPrice: Number(item.unit_price ?? 0),
     }
   })
-}
-
-export function itemCount(order: OrderView): number {
-  return lines(order).reduce((sum, line) => sum + line.quantity, 0)
 }
 
 export function addressLines(address: OrderAddress | null | undefined): string[] {
@@ -294,15 +290,4 @@ ${lines(order)
 <p><a href="${escapeHtml(link)}">Im Admin öffnen</a></p>`)
 
   return { subject, text, html }
-}
-
-export function renderOrderPush(order: OrderView, settings: OrderMailSettings): PushMessage {
-  const count = itemCount(order)
-  return {
-    // Der Titel bleibt ASCII (HTTP-Header); der Abholhinweis steht in der Nachricht.
-    title: `Neue Bestellung ${orderNumber(order)}`,
-    message: `${formatChf(order.total)} · ${count} Artikel${isPickup(order) ? ` · ${PICKUP_LABEL}` : ""}`,
-    click: adminOrderUrl(settings.backendUrl, order.id),
-    tags: "package",
-  }
 }

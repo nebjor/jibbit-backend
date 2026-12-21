@@ -46,8 +46,8 @@ Scheitert das Nachladen, gilt die Bestellung als Versand; eine Mail fällt desha
 
 ## Was im Admin zu tun ist (Ablauf für das Team)
 
-1. Bestellung kommt rein: Die Betreiber-Mail trägt «– Abholung im Laden» im Betreff und den Hinweis «nicht versenden»,
-   der ntfy-Push ebenfalls. Die Kundin bekommt die Bestellbestätigung mit «wir melden uns, sobald die Bestellung
+1. Bestellung kommt rein: Die Betreiber-Mail trägt «– Abholung im Laden» im Betreff und den Hinweis «nicht versenden».
+   Die Kundin bekommt die Bestellbestätigung mit «wir melden uns, sobald die Bestellung
    abholbereit ist», Ladenadresse und Abholzeiten.
 2. Ware bereitlegen.
 3. **Als abholbereit melden** = im Admin wie beim Versand: Bestellung → **Fulfillment anlegen** → **«Als versendet

@@ -1,4 +1,4 @@
-import { describeError, sendEmail, sendPush } from "../lib/notify"
+import { describeError, sendEmail } from "../lib/notify"
 
 const logger = () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn() }) as any
 
@@ -45,45 +45,6 @@ describe("sendEmail", () => {
     expect(logged).toContain("order-confirmation")
     expect(logged).toContain("550")
     expect(logged).not.toContain("anna@example.ch")
-  })
-})
-
-describe("sendPush", () => {
-  const push = { title: "Neue Bestellung #1", message: "CHF 9.00 · 1 Artikel", click: "https://x.ch/app/orders/o" }
-  const realFetch = global.fetch
-
-  afterEach(() => {
-    global.fetch = realFetch
-  })
-
-  it("macht nichts ohne NTFY_URL", async () => {
-    global.fetch = jest.fn() as any
-    await expect(sendPush(logger(), undefined, push)).resolves.toBe(false)
-    await expect(sendPush(logger(), " ", push)).resolves.toBe(false)
-    expect(global.fetch).not.toHaveBeenCalled()
-  })
-
-  it("postet Text mit Title- und Click-Header an die Topic-URL", async () => {
-    const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200 })
-    global.fetch = fetchMock as any
-    await expect(sendPush(logger(), "https://ntfy.sh/geheim", push)).resolves.toBe(true)
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe("https://ntfy.sh/geheim")
-    expect(init.method).toBe("POST")
-    expect(init.body).toBe("CHF 9.00 · 1 Artikel")
-    expect(init.headers).toMatchObject({ Title: "Neue Bestellung #1", Click: push.click })
-    expect(init.signal).toBeDefined()
-  })
-
-  it("wirft nie, weder bei Netzfehler noch bei HTTP-Fehler", async () => {
-    const log = logger()
-    global.fetch = jest.fn().mockRejectedValue(new Error("fetch failed")) as any
-    await expect(sendPush(log, "https://ntfy.sh/geheim", push)).resolves.toBe(false)
-    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 429 }) as any
-    await expect(sendPush(log, "https://ntfy.sh/geheim", push)).resolves.toBe(false)
-    expect(log.error).toHaveBeenCalledTimes(2)
-    expect(log.error.mock.calls[1][0]).toContain("429")
-    expect(log.error.mock.calls.flat().join(" ")).not.toContain("geheim")
   })
 })
 

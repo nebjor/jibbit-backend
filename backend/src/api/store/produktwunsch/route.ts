@@ -2,13 +2,9 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { clientKey } from "../../../lib/client-key"
-import { sendEmail, sendPush } from "../../../lib/notify"
+import { sendEmail } from "../../../lib/notify"
 import { orderNotificationRecipients } from "../../../lib/order-notification"
-import {
-  PRODUKTWUNSCH_TEMPLATE,
-  renderProduktwunsch,
-  renderProduktwunschPush,
-} from "../../../lib/produktwunsch"
+import { PRODUKTWUNSCH_TEMPLATE, renderProduktwunsch } from "../../../lib/produktwunsch"
 import { createRateLimiter } from "../../../lib/rate-limit"
 import { PostProduktwunschBody } from "./validators"
 
@@ -52,10 +48,6 @@ export async function POST(req: MedusaRequest<PostProduktwunschBody>, res: Medus
         trigger: "produktwunsch",
       })
     )
-  )
-  // Push ist Beiwerk: sein Ausbleiben macht den Wunsch nicht ungültig.
-  await sendPush(req.scope.resolve(ContainerRegistrationKeys.LOGGER), process.env.NTFY_URL, renderProduktwunschPush(wunsch)).catch(
-    () => false
   )
 
   if (!mails.some(Boolean)) {

@@ -10,4 +10,3 @@ export const GetDashboardVerkaufSchema = z.object({
   von: datum.optional(),
   bis: datum.optional(),
 })
-export type GetDashboardVerkaufQuery = z.infer<typeof GetDashboardVerkaufSchema>

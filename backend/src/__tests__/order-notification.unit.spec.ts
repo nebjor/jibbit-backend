@@ -6,7 +6,6 @@ import {
   orderNotificationRecipients,
   renderOrderConfirmation,
   renderOrderNotification,
-  renderOrderPush,
 } from "../lib/order-notification"
 
 const settings = {
@@ -152,26 +151,5 @@ describe("renderOrderNotification", () => {
     const ohne = renderOrderNotification({ ...order, shipping_address: null }, settings)
     expect(ohne.text).not.toContain("Lieferadresse")
     expect(ohne.html).not.toContain("Lieferadresse")
-  })
-})
-
-describe("renderOrderPush", () => {
-  it("setzt Titel, Total mit Artikelzahl und Klick-Link", () => {
-    expect(renderOrderPush(order, settings)).toEqual({
-      title: "Neue Bestellung #1042",
-      message: "CHF 1’236.50 · 3 Artikel",
-      click: "https://api.jibbit.ch/app/orders/order_01ABC",
-      tags: "package",
-    })
-  })
-
-  it("enthält keine Adresse — die gehört nur in die Mail", () => {
-    const push = JSON.stringify(renderOrderPush(order, settings))
-    expect(push).not.toContain("Bahnhofstrasse")
-    expect(push).not.toContain("Muster")
-  })
-
-  it("hält den Titel ASCII, weil er als HTTP-Header geht", () => {
-    expect(renderOrderPush(order, settings).title).toMatch(/^[\x20-\x7e]+$/)
   })
 })

@@ -1,4 +1,4 @@
-import type { EmailContent, PushMessage } from "./notify"
+import type { EmailContent } from "./notify"
 import { escapeHtml } from "./email-format"
 
 /**
@@ -74,14 +74,4 @@ export function renderProduktwunsch(input: ProduktwunschInput, zeit: Date = new 
     `<table style="border-collapse:collapse">${rows}</table></div>`
 
   return { subject: PRODUKTWUNSCH_SUBJECT, text, html }
-}
-
-/** Push: Titel ASCII (HTTP-Header), Wunsch gekürzt in der Nachricht. */
-export function renderProduktwunschPush(input: ProduktwunschInput): PushMessage {
-  const kurz = bereinige(input.wunsch).replace(/\s+/g, " ")
-  return {
-    title: "Neuer Produktwunsch",
-    message: kurz.length > 140 ? `${kurz.slice(0, 137)}...` : kurz,
-    tags: "speech_balloon",
-  }
 }

@@ -22,8 +22,6 @@ const UNIT_TEST_MATCH = ["**/src/**/__tests__/**/*.unit.spec.[jt]s"];
 
 if (process.env.TEST_TYPE === "integration:http") {
   module.exports.testMatch = ["**/integration-tests/http/*.spec.[jt]s"];
-} else if (process.env.TEST_TYPE === "integration:modules") {
-  module.exports.testMatch = ["**/src/modules/*/__tests__/**/*.[jt]s"];
 } else {
   // Default (auch bei TEST_TYPE=unit): nur die Unit-Tests.
   //

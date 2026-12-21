@@ -14,7 +14,6 @@ import {
   type OrderView,
   renderOrderConfirmation,
   renderOrderNotification,
-  renderOrderPush,
 } from "../lib/order-notification"
 import {
   type ShipmentOrderView,
@@ -196,13 +195,6 @@ describe("Betreiber-Meldung bei Abholung", () => {
     expect(shipping.text).toContain("(8001 Zürich)")
     expect(shipping.text).not.toContain("Abholung")
   })
-
-  it("steht im Push, der Titel bleibt ASCII", () => {
-    const push = renderOrderPush(pickupOrder, settings)
-    expect(push.title).toBe("Neue Bestellung #2001")
-    expect(push.message).toBe("CHF 45.50 · 1 Artikel · Abholung im Laden")
-    expect(renderOrderPush(shippingOrder, settings).message).toBe("CHF 45.50 · 1 Artikel")
-  })
 })
 
 describe("Abholbereit-Mail", () => {
@@ -286,7 +278,6 @@ describe("Subscriber mit Abholung", () => {
     const { container: c, create, graph } = container(row)
     const saved = { ...process.env }
     process.env.ORDER_NOTIFICATION_TO = "team@jibbit.ch"
-    delete process.env.NTFY_URL
     try {
       await orderPlacedHandler({ event: { data: { id: row.id }, name: "order.placed" }, container: c } as any)
     } finally {

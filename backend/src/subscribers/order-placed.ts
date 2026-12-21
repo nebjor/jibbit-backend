@@ -1,20 +1,19 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework/subscribers"
 import { getShopConfig } from "../lib/shop-config"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { describeError, sendEmail, sendPush } from "../lib/notify"
+import { describeError, sendEmail } from "../lib/notify"
 import {
   type OrderMailSettings,
   type OrderView,
   orderNotificationRecipients,
   renderOrderConfirmation,
   renderOrderNotification,
-  renderOrderPush,
 } from "../lib/order-notification"
 import { resolvePickup } from "../lib/pickup"
 
 /**
- * Bei jeder Bestellung: Bestätigung an die Kundin, Mail an den Betreiber,
- * Push über ntfy. Nichts davon darf die Bestellung scheitern lassen.
+ * Bei jeder Bestellung: Bestätigung an die Kundin und Mail an den Betreiber.
+ * Nichts davon darf die Bestellung scheitern lassen.
  */
 
 // Die Menge steht in `items.detail`, und die Totale rechnet Medusa nur richtig,
@@ -81,7 +80,6 @@ export default async function orderPlacedHandler({
           content: renderOrderNotification(current, settings),
         })
     ),
-    async () => sendPush(logger, process.env.NTFY_URL, renderOrderPush(current, settings)),
   ]
   if (current.email) {
     tasks.push(async () =>
