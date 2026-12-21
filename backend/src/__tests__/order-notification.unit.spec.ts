@@ -133,6 +133,26 @@ describe("renderOrderNotification", () => {
     expect(mail.html).toContain('href="https://api.jibbit.ch/app/orders/order_01ABC"')
     expect(mail.html).toContain("Grinder &lt;Alu&gt;")
   })
+
+  it("enthält die volle Lieferadresse, damit das Paket direkt bereitgemacht werden kann", () => {
+    expect(mail.text).toContain("Lieferadresse:\nAnna Muster\nBahnhofstrasse 1\n8001 Zürich\nCH")
+    expect(mail.html).toContain("Anna Muster<br>Bahnhofstrasse 1<br>8001 Zürich<br>CH")
+  })
+
+  it("maskiert die Adresse im HTML", () => {
+    const html = renderOrderNotification(
+      { ...order, shipping_address: { ...order.shipping_address, address_1: "<b>Weg</b> 2" } },
+      settings
+    ).html
+    expect(html).toContain("&lt;b&gt;Weg&lt;/b&gt; 2")
+    expect(html).not.toContain("<b>Weg</b>")
+  })
+
+  it("lässt den Block weg, wenn keine Adresse da ist", () => {
+    const ohne = renderOrderNotification({ ...order, shipping_address: null }, settings)
+    expect(ohne.text).not.toContain("Lieferadresse")
+    expect(ohne.html).not.toContain("Lieferadresse")
+  })
 })
 
 describe("renderOrderPush", () => {
@@ -143,6 +163,12 @@ describe("renderOrderPush", () => {
       click: "https://api.jibbit.ch/app/orders/order_01ABC",
       tags: "package",
     })
+  })
+
+  it("enthält keine Adresse — die gehört nur in die Mail", () => {
+    const push = JSON.stringify(renderOrderPush(order, settings))
+    expect(push).not.toContain("Bahnhofstrasse")
+    expect(push).not.toContain("Muster")
   })
 
   it("hält den Titel ASCII, weil er als HTTP-Header geht", () => {

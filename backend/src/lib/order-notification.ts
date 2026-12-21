@@ -258,6 +258,11 @@ export function renderOrderNotification(order: OrderView, settings: OrderMailSet
   // die Post, sondern bereitstellen und die Kundin benachrichtigen.
   const where = pickup ? ` – ${PICKUP_LABEL}` : city ? ` (${city})` : ""
   const pickupNote = `${PICKUP_LABEL}: nicht versenden. Bereitstellen und im Admin als versendet markieren – das schickt die Abholbereit-Mail.`
+  // Die volle Lieferadresse, damit das Paket direkt aus der Mail bereitgemacht
+  // werden kann. Nur hier in der Mail an den Betreiber, nie im Push: die Mail
+  // läuft über denselben Anbieter wie die Bestätigung an die Kundin, die die
+  // Adresse ohnehin enthält. Bei Abholung ist die Adresse der Laden selbst.
+  const address = pickup ? [] : addressLines(order.shipping_address)
 
   const subject = `Neue Bestellung ${nr} – ${formatChf(order.total)}${pickup ? ` – ${PICKUP_LABEL}` : ""}`
 
@@ -266,6 +271,7 @@ export function renderOrderNotification(order: OrderView, settings: OrderMailSet
     `Total: ${formatChf(order.total)}`,
     `Kunde: ${customer}${where}`,
     ...(pickup ? [pickupNote] : []),
+    ...(address.length ? [``, `Lieferadresse:`, ...address] : []),
     ``,
     ...lines(order).map((line) => `${line.quantity} × ${line.label}`),
     ``,
@@ -275,8 +281,12 @@ export function renderOrderNotification(order: OrderView, settings: OrderMailSet
   const html = htmlDocument(`<h1 style="font-size:18px;margin:0 0 8px">Neue Bestellung ${escapeHtml(nr)}</h1>
 <p style="margin:0 0 4px"><strong>Total: ${escapeHtml(formatChf(order.total))}</strong></p>
 <p style="margin:0 0 ${pickup ? "4px" : "16px"}">Kunde: ${escapeHtml(customer)}${escapeHtml(where)}</p>
-${pickup ? `<p style="margin:0 0 16px"><strong>${escapeHtml(pickupNote)}</strong></p>\n` : ""}
-<ul style="margin:0 0 16px;padding-left:20px">
+${pickup ? `<p style="margin:0 0 16px"><strong>${escapeHtml(pickupNote)}</strong></p>\n` : ""}${
+  address.length
+    ? `<p style="margin:0 0 4px;font-weight:bold">Lieferadresse</p>
+<p style="margin:0 0 16px">${address.map(escapeHtml).join("<br>")}</p>\n`
+    : ""
+}<ul style="margin:0 0 16px;padding-left:20px">
 ${lines(order)
   .map((line) => `<li>${line.quantity} × ${escapeHtml(line.label)}</li>`)
   .join("\n")}
