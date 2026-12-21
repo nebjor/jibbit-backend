@@ -14,17 +14,19 @@ import {
  * Versandbestätigung bzw. Abholbereit-Mail zu einem Fulfillment: laden,
  * rendern, senden. Gebraucht von zwei Subscribern:
  *
- *   - `shipment.created` («Als versendet markieren»): Versandbestätigung,
- *     bei Abholung im Laden die Abholbereit-Mail.
+ *   - `shipment.created` («Als versendet markieren»): Versandbestätigung.
+ *     Bei Abholbestellungen ist «Als versendet markieren» gesperrt
+ *     (./abholung-schutz.ts); kommt das Event trotzdem (Sperre liess bei einem
+ *     Datenbankfehler durch, ältere Bestellungen), geht die Abholbereit-Mail.
  *   - `order.fulfillment_created` (Fulfillment anlegen, «Artikel erfüllen»):
  *     NUR bei Abholung die Abholbereit-Mail (`onlyPickup`). Beim Versand
  *     geht hier nichts raus — dort ist erst «versendet» das Signal.
  *
  * Beide senden unter demselben Schlüssel `shipping-confirmation:<Fulfillment-ID>`.
  * Das Notification-Modul verschickt zu einem Schlüssel, der schon eine nicht
- * fehlgeschlagene Notification hat, keine zweite (siehe ./notify.ts). Wer bei
- * einer Abholung nach dem Fulfillment noch «Als versendet markieren» klickt,
- * löst darum keine zweite Abholbereit-Mail aus.
+ * fehlgeschlagene Notification hat, keine zweite (siehe ./notify.ts). Ein
+ * `shipment.created` zu einem Abhol-Fulfillment, das schon die
+ * Abholbereit-Mail hatte, löst darum keine zweite aus.
  *
  * Nichts hier darf die Aktion im Admin scheitern lassen: Fehler landen im Log.
  */
@@ -152,8 +154,8 @@ export async function sendShipmentMail(
     resourceId: shipment.id,
     data: { order_id: order.id, fulfillment_id: shipment.id },
     // Ein Schlüssel pro Fulfillment, egal welches Event: Feuert das Event noch
-    // einmal oder folgt bei Abholung auf das Fulfillment noch «Als versendet
-    // markieren», geht keine zweite Mail raus.
+    // einmal oder kommt bei Abholung nach dem Fulfillment doch noch
+    // `shipment.created`, geht keine zweite Mail raus.
     idempotencyKey: `shipping-confirmation:${shipment.id}`,
   })
 }

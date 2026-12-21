@@ -23,7 +23,9 @@ Der Seed (`backend/src/scripts/seed.ts`) legt sie auf einer frischen Installatio
 bestehenden beim nächsten Lauf nach (Prüfung über `type.code`/`data.pickup`, nicht über den Namen).
 
 **Bewusst kein Fulfillment-Set vom Typ `pickup`.** Medusa kennt an einem Lager Fulfillment-Sets vom Typ `shipping`
-und `pickup`. Ein eigenes Pickup-Set brächte eine zweite Service-Zone und einen anderen Reiter im Admin, sonst nichts:
+und `pickup`. Ein eigenes Pickup-Set brächte eine zweite Service-Zone und einen anderen Reiter im Admin, sonst nichts
+(ausser dass das Dashboard dann selbst «Als abgeholt markieren» statt «Als versendet markieren» zeigen würde — das
+erledigt bei uns das Widget «Abholung», siehe unten):
 Die Store-API liefert die Option so oder so in derselben Liste (`GET /store/shipping-options?cart_id=…`), der Preis
 ist so oder so 0, und Storefront wie Mails lesen die Marker an der Option. Sollte das Lager einmal nicht der Laden
 sein (zwei Standorte), ist der Umzug in ein Pickup-Set am zweiten Lager der richtige Schritt — dann trägt die Option
@@ -56,14 +58,49 @@ Scheitert das Nachladen, gilt die Bestellung als Versand; eine Mail fällt desha
    **Abholbereit-Mail** (`pickup-ready`): Artikel, Laden, Abholzeiten, «Bestellbestätigung mitnehmen», keine
    Sendungsnummer. Bei Versandbestellungen schickt dieser Schritt nichts; dort kommt die Versandbestätigung erst mit
    «Als versendet markieren».
-4. **«Als versendet markieren» ist bei Abholung optional** und schickt keine zweite Mail: Beide Subscriber senden unter
-   demselben Schlüssel `shipping-confirmation:<Fulfillment-ID>`, das Notification-Modul verschickt pro Schlüssel nur
-   einmal. Ausnahme: War «Benachrichtigung senden» beim Fulfillment aus (oder ist der Versand der Mail gescheitert),
-   holt «Als versendet markieren» mit eingeschalteter Benachrichtigung die Abholbereit-Mail nach.
-5. Kundin holt ab. Medusa hat dafür keinen eigenen Zustand; die Bestellung gilt nach Schritt 3 als «fulfilled».
+4. **Kundin holt ab → «Wurde abgeholt».** Bei Abholbestellungen steht in der rechten Spalte der Bestellung die Karte
+   **«Abholung»** mit einem Knopf «Wurde abgeholt» pro offenem Fulfillment (mit Rückfrage). Das Fulfillment steht danach
+   im Dashboard auf «Geliefert», ebenso der Erfüllungsstatus der Bestellung. Die Kundin bekommt dabei keine Mail. Ohne Fulfillment
+   sagt die Karte «Zuerst Fulfillment anlegen – das schickt die Abholbereit-Mail.»
+
+**«Als versendet markieren» gibt es bei Abholbestellungen nicht.** Das Widget blendet den Knopf aus, und der Server
+lehnt `POST /admin/orders/:id/fulfillments/:fulfillment_id/shipments` für Abholbestellungen mit 403 ab («Abholbestellung:
+bitte «Wurde abgeholt» benutzen.»). Versandbestellungen sind davon nicht betroffen. Lässt sich die Abholung wegen eines
+Datenbankfehlers nicht feststellen, lässt der Server durch (Log `[abholung]`): Ein blockierter Versand wäre schlimmer
+als eine Abholbestellung, die «versendet» heisst — eine zweite Abholbereit-Mail gibt es dabei nicht (Schlüssel
+`shipping-confirmation:<Fulfillment-ID>`).
 
 Es gibt in Medusa keinen Knopf «abholbereit» — bei einer Abholbestellung ist «Fulfillment anlegen» dieser Knopf. Laden,
 Rendern und Senden der Mail teilen sich beide Subscriber in `backend/src/lib/shipment-mail.ts`.
+
+### Technik von «Wurde abgeholt»
+
+- Widget: `backend/src/admin/widgets/abholung-widget.tsx` (Zone `order.details.side.before`). Ob es eine
+  Abholbestellung ist, fragt es den Server (`GET /admin/orders/:id/abholung`, entscheidet mit `resolvePickup()`, also
+  mit allen drei Markern). Den Knopf «Als versendet markieren» findet es über die übersetzte Beschriftung
+  (`orders.fulfillment.markAsShipped`), wie `zugestellt-ausblenden-widget.tsx`.
+- Route: `POST /admin/orders/:id/abholung/:fulfillment_id/abgeholt` prüft Abholung, Zugehörigkeit des Fulfillments,
+  storniert/schon abgeholt (`backend/src/lib/abholung.ts`) und ruft dann Medusas eigenen
+  `markOrderFulfillmentAsDeliveredWorkflow` auf (`no_notification: true`). Der Workflow braucht kein vorheriges
+  «versendet»; er setzt `delivered_at` und bucht die Menge als geliefert.
+- Medusas eigene Route `…/mark-as-delivered` bleibt gesperrt (`backend/src/lib/zugestellt-schutz.ts`), «Als geliefert
+  markieren» bleibt ausgeblendet. Unsere Route ruft den Workflow direkt auf und geht nicht über diese Sperre.
+- Sperre «versendet»: `backend/src/lib/abholung-schutz.ts`, eingehängt in `backend/src/api/middlewares.ts`.
+
+### Abholbereit-Mail verpasst
+
+Früher holte «Als versendet markieren» eine verpasste Abholbereit-Mail nach. Diesen Weg gibt es nicht mehr. Wenn die
+Mail nicht rausging (beim Fulfillment «Benachrichtigung senden» aus, oder der Versand ist gescheitert — Log
+`[order.fulfillment_created]` / `[notify]`), und die Ware noch nicht abgeholt ist:
+
+1. Fulfillment stornieren: in der Karte «Erfüllung #…» das Menü (⋯) → **«Abbrechen»** (geht, solange es weder
+   versendet noch abgeholt ist). Medusa bucht Bestand und Reservierung zurück.
+2. **Fulfillment neu anlegen**, «Benachrichtigung senden» eingeschaltet. Das neue Fulfillment hat eine neue ID und damit
+   einen neuen Schlüssel — die Abholbereit-Mail geht raus.
+
+Einen Knopf «Mail erneut senden» gibt es nicht. Ist die Ware schon abgeholt, braucht es die Mail nicht mehr. Ist das
+Fulfillment schon als versendet markiert (ältere Bestellungen von vor der Sperre), lässt Medusa es nicht mehr
+stornieren — dann bleibt nur, die Kundin direkt zu informieren.
 
 ## Lieferadresse einer Abholbestellung
 
