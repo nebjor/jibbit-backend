@@ -39,10 +39,15 @@ jobs:
       - name: Unit tests
         run: npm run test:unit --workspace=backend
 
-  # Die Pflicht-2FA im Admin gegen ein echtes Medusa. Mit Redis, weil dort auf
-  # dem Server die Sitzungen liegen.
-  admin-2fa:
-    name: Admin-2FA
+  # Pflicht-2FA und Zahlungsablauf gegen ein echtes Medusa. Mit Redis, weil dort
+  # auf dem Server die Sitzungen und der Event-Bus liegen. Keine Secrets: zahls.ch
+  # ist nachgespielt (backend/integration-tests/zahls-nachgespielt.ts).
+  integration:
+    name: Integration (${{ matrix.teil }})
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [admin-2fa, zahlung]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -82,8 +87,8 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
-      - name: Anmeldung durchspielen
-        run: npm run test:integration:http --workspace=backend -- --verbose --silent admin-2fa
+      - name: Ablauf durchspielen
+        run: npm run test:integration:http --workspace=backend -- --verbose --silent ${{ matrix.teil }}
 
   # Baut das Docker-Image, das auf dem Server läuft (mit `npm run build`, darum
   # steht der Build nicht noch einmal oben). Bei Pull Requests nur zur
