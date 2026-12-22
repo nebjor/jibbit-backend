@@ -8,6 +8,7 @@
  * dazu selbst tragen.
  */
 
+import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { getShopConfig } from "./shop-config"
 import { escapeHtml, formatChf } from "./email-format"
@@ -134,8 +135,7 @@ export function renderOrderCanceled(
     ``,
     `Fragen zur Stornierung? Schreib uns an ${getShopConfig().contactEmail}.`,
     ``,
-    `Liebe Grüsse`,
-    store,
+    ...grussText(),
   ].join("\n")
 
   const html = htmlDocument(`<p>${escapeHtml(greeting)}</p>
@@ -151,7 +151,7 @@ ${items.map((line) => `<tr><td style="${STYLE_CELL}">${line.quantity} × ${escap
     : ""
 }<p>${escapeHtml(payment)}</p>
 <p>Fragen zur Stornierung? Schreib uns an <a href="mailto:${getShopConfig().contactEmail}">${getShopConfig().contactEmail}</a>.</p>
-<p>Liebe Grüsse<br>${escapeHtml(store)}</p>`)
+${grussHtml()}`)
 
   return { subject, text, html }
 }

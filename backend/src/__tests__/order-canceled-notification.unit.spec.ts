@@ -130,7 +130,7 @@ describe("renderOrderCanceled", () => {
 
   it("schreibt Schweizer Hochdeutsch ohne ß und grüsst mit Vornamen", () => {
     expect(mail.text).toContain("Hallo Anna")
-    expect(mail.text).toContain("Liebe Grüsse")
+    expect(mail.text).toMatch(/\nLiebe Grüsse\nJoris$/)
     expect(mail.subject + mail.text + mail.html).not.toContain("ß")
     expect(renderOrderCanceled(unpaid, settings).text + paymentNote({ id: "o" })).not.toContain("ß")
   })

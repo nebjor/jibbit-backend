@@ -20,8 +20,9 @@ describe("loadShopConfig: jibbit-Rückfall (Standard)", () => {
       storeUrl: "http://localhost:8000",
       contactEmail: "info@jibbit.ch",
       orderNotificationTo: ["joris@jibbit.ch"],
-      pickupAddressLines: ["jibbit (Neber Import)", "Unterwegli 1", "8404 Winterthur"],
+      pickupAddressLines: ["jibbit.ch (Neber Import)", "Unterwegli 1", "8404 Winterthur"],
       pickupHours: "Mo–Fr 09:00–17:00",
+      mailSignature: "Joris",
       vatNote: "keine MWST ausgewiesen (nicht mehrwertsteuerpflichtig)",
       priceListTitle: "Aktionspreise jibbit.ch",
       clientIpHeader: "x-client-ip",
@@ -47,6 +48,11 @@ describe("loadShopConfig: jibbit-Rückfall (Standard)", () => {
     expect(cfg.clientIpHeader).toBe("x-foo-ip")
   })
 
+  it("SHOP_MAIL_SIGNATURE setzt den Namen unter den Mails", () => {
+    expect(loadShopConfig({ SHOP_MAIL_SIGNATURE: " Anna " }).mailSignature).toBe("Anna")
+    expect(loadShopConfig({ SHOP_MAIL_SIGNATURE: " " }).mailSignature).toBe("Joris")
+  })
+
   it("SHOP_VAT_NOTE leer schaltet den MWST-Hinweis ab", () => {
     expect(loadShopConfig({ SHOP_VAT_NOTE: "" }).vatNote).toBe("")
     expect(loadShopConfig({ SHOP_VAT_NOTE: "inkl. 8.1% MWST" }).vatNote).toBe("inkl. 8.1% MWST")
@@ -68,6 +74,7 @@ describe("loadShopConfig: SHOP_STRICT", () => {
       orderNotificationTo: ["a@stecklingspost.ch", "b@stecklingspost.ch"],
       pickupAddressLines: [],
       pickupHours: "",
+      mailSignature: "Stecklingspost",
       vatNote: "",
       priceListTitle: "Aktionspreise Stecklingspost",
       clientIpHeader: "x-client-ip",

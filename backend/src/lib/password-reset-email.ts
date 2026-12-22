@@ -13,6 +13,7 @@
  *    Datenbank, `content` nicht.
  */
 
+import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { absoluteUrl, adminUrl, escapeHtml } from "./email-format"
 
@@ -72,7 +73,7 @@ function renderResetMail({ store, greeting, account, link, extra }: ResetMailPar
     `dein bisheriges Passwort bleibt unverändert.`,
     ...extra.flatMap((line) => [``, line]),
     ``,
-    store,
+    ...grussText(),
   ].join("\n")
 
   const html = [
@@ -82,7 +83,7 @@ function renderResetMail({ store, greeting, account, link, extra }: ResetMailPar
     `<p>Der Link ist ${RESET_TOKEN_TTL_MINUTES} Minuten gültig. Ist er abgelaufen, fordere auf der Anmeldeseite einfach einen neuen an.</p>`,
     `<p>Hast du kein neues Passwort angefordert, kannst du diese E-Mail ignorieren — dein bisheriges Passwort bleibt unverändert.</p>`,
     ...extra.map((line) => `<p>${escapeHtml(line)}</p>`),
-    `<p>${escapeHtml(store)}</p>`,
+    grussHtml(),
   ].join("\n")
 
   return { subject: `${store}: Passwort zurücksetzen`, text, html }

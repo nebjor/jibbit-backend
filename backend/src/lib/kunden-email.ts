@@ -26,6 +26,7 @@
  * Getestet in `src/__tests__/kunden-email.unit.spec.ts`.
  */
 
+import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { getShopConfig } from "./shop-config"
 import { escapeHtml } from "./email-format"
@@ -342,8 +343,7 @@ export function renderEmailKorrigiert(input: EmailKorrigiertInput): EmailContent
     ``,
     contact,
     ``,
-    `Liebe Grüsse`,
-    store,
+    ...grussText(),
   ].join("\n")
 
   const html = htmlDocument(
@@ -352,7 +352,7 @@ export function renderEmailKorrigiert(input: EmailKorrigiertInput): EmailContent
       `<p>${escapeHtml(intro)}</p>`,
       ...(orders ? [`<p>${escapeHtml(orders)}</p>`] : []),
       `<p>Stimmt etwas nicht? Schreib uns an <a href="mailto:${getShopConfig().contactEmail}">${getShopConfig().contactEmail}</a>.</p>`,
-      `<p>Liebe Grüsse<br>${escapeHtml(store)}</p>`,
+      grussHtml(),
     ].join("\n")
   )
 
