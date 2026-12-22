@@ -118,6 +118,7 @@ services:
       # keinen Fallback mehr — in Produktion bricht medusa-config.ts den Start ab.
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET muss gesetzt sein}
       COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET muss gesetzt sein}
+      AUTH_MFA_ENCRYPTION_KEY: ${AUTH_MFA_ENCRYPTION_KEY:?AUTH_MFA_ENCRYPTION_KEY muss gesetzt sein, siehe docs/admin-2fa.md}
 
       # zahls.ch — offizielles Plugin (@zahls/medusa-plugin).
       # Compose reicht NUR weiter, was hier ausdruecklich steht — ein Wert,
