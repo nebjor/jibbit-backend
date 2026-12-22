@@ -18,7 +18,7 @@ aber nur am Kundendatensatz ändern. Das reicht nicht, weil die Adresse an drei 
 
 Das Passwort steht als Hash in `provider_identity.provider_metadata`, die Verknüpfung zum Kunden in
 `auth_identity.app_metadata.customer_id`. In beiden steht die Adresse nicht. Mehr dazu in
-`docs/odoo-datenmigration.md`, Abschnitt 7.
+`docs/odoo-datenmigration.md`, Abschnitt «Passwörter».
 
 ## Was die Funktion macht
 

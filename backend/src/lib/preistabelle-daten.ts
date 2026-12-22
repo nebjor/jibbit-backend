@@ -15,7 +15,6 @@ export type PreistabelleDaten = {
 
 const PREIS_FELDER = ["id", "amount", "currency_code", "min_quantity", "max_quantity", "rules_count"]
 
-/** Liest alles, was die Preistabelle eines Produkts ausmacht. */
 export async function ladePreistabelleDaten(
   container: MedusaContainer,
   productId: string

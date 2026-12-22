@@ -6,10 +6,6 @@ import {
   setzeLoginAdresseZurueck,
 } from "../../../lib/kunden-email-daten"
 
-/**
- * Schreibt die neue Adresse in `provider_identity.entity_id`. Scheitert ein
- * späterer Schritt, kommt die alte Adresse zurück.
- */
 export const setzeLoginAdresseStep = createStep(
   "setze-login-adresse",
   async (input: LoginAdresseInput, { container }) => {

@@ -1,4 +1,4 @@
-/** Grussformel aller Mails (src/lib/mail-gruss.ts). Alle Daten sind erfunden. */
+/** Alle Daten sind erfunden. */
 import { renderInviteEmail } from "../lib/invite-email"
 import { renderEmailKorrigiert } from "../lib/kunden-email"
 import { grussHtml, grussText } from "../lib/mail-gruss"

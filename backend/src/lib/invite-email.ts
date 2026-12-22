@@ -1,9 +1,6 @@
 /**
- * Inhalt der Einladung für neue Admin-Benutzer.
- *
- * Wie beim Passwort-Reset gilt: Die Basis-URL kommt aus `MEDUSA_BACKEND_URL`
- * und nie aus einem Request-Header, und das Token steht nur im gerenderten
- * Text, nicht in `data` der Notification (das landet in der Datenbank).
+ * Wie beim Passwort-Reset: Basis-URL nie aus einem Request-Header, Token nur im gerenderten Text
+ * und nicht in `data` (landet in der Datenbank).
  */
 
 import { grussHtml, grussText } from "./mail-gruss"
@@ -22,11 +19,7 @@ export function buildInviteUrl(backendUrl: string | undefined, token: string): s
   return url.toString()
 }
 
-/**
- * Gültigkeit in Worten, aus dem Ablaufdatum der Einladung gerechnet. Die Dauer
- * legt das User-Modul fest (Vorgabe 24 Stunden, `valid_duration`); die Mail
- * nennt, was am Invite steht, statt eine Zahl zu wiederholen.
- */
+/** Aus dem Ablaufdatum gerechnet; die Dauer legt das User-Modul fest (`valid_duration`). */
 export function validityText(expiresAt: unknown, now: number = Date.now()): string {
   const time =
     expiresAt instanceof Date

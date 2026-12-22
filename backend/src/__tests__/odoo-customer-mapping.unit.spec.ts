@@ -1,12 +1,6 @@
 /**
- * Tests für die Odoo → Medusa-Kundenzuordnung.
- *
- * Alle Namen, Firmen und Adressen hier sind ERFUNDEN. In diesem Repository
- * darf kein echter Kundendatensatz landen — auch nicht als Testfixture
- * (Schweizer DSG, siehe docs/odoo-datenmigration.md).
- *
- * Getestet wird planCustomerImport() direkt: die Funktion ist rein, braucht
- * keine Datenbank und entscheidet alles, was beim Import schiefgehen kann.
+ * Alle Namen, Firmen und Adressen sind ERFUNDEN. In diesem Repository darf kein echter
+ * Kundendatensatz landen, auch nicht als Testdaten (DSG, docs/odoo-datenmigration.md).
  */
 
 import {
@@ -17,7 +11,6 @@ import {
   splitName,
 } from "../scripts/odoo-customer-mapping"
 
-/** Kurzform für eine Partnerzeile; alles Nicht-Gesetzte bleibt leer. */
 function partner(p: Partial<OdooPartner> & { id: number }): OdooPartner {
   return {
     name: null,
@@ -151,7 +144,7 @@ describe("Adresszuordnung", () => {
   })
 
   it("behandelt unbekannte type-Werte als Adresse, nicht als Kunde", () => {
-    // Odoo 17 kennt mehr Auswahlwerte, als die Doku nennt.
+    // Odoo kennt mehr Auswahlwerte, als die Dokumentation nennt.
     const seltsam = partner({
       id: 4,
       name: "Lager Süd",
@@ -207,13 +200,11 @@ describe("Adresszuordnung", () => {
     expect(plan.create).toHaveLength(1)
     const anna = plan.create[0]
     expect(anna.email).toBe("anna@beispiel-kiosk.example")
-    // Firmenadresse (1) plus beide Unteradressen (2, 3) landen bei ihr.
+    // Firmenadresse (1) und beide Unteradressen (2, 3).
     expect(anna.addresses.map((a) => a.odoo_partner_id).sort()).toEqual([1, 2, 3])
     expect(plan.stats.addresses_orphaned).toBe(0)
 
-    // Die Firma taucht als übersprungen auf — aber mit dem Hinweis, dass ihre
-    // Daten über die Ansprechperson angekommen sind. Ohne diese Unterscheidung
-    // würde der Import sie als Verlust melden.
+    // Übersprungen, aber mit dem Hinweis, dass ihre Daten über die Ansprechperson angekommen sind.
     const firmaSkip = plan.skipped.find((x) => x.odoo_partner_id === 1)!
     expect(firmaSkip.reason).toBe("ohne-email")
     expect(firmaSkip.represented_by).toBe(5)
@@ -306,7 +297,6 @@ describe("Dublettenerkennung", () => {
     expect(plan.create[0].merged_partner_ids.sort()).toEqual([10, 11])
     expect(plan.stats.merged_duplicate_groups).toBe(1)
     expect(plan.stats.merged_partners).toBe(1)
-    // Beide Anschriften bleiben erhalten, sie sind nicht identisch.
     expect(plan.create[0].addresses).toHaveLength(2)
   })
 

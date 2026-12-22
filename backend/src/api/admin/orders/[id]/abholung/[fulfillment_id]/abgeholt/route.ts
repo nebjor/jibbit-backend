@@ -6,24 +6,11 @@ import { entscheideAbgeholt } from "../../../../../../../lib/abholung"
 import { ladeAbholLage } from "../../../../../../../lib/abholung-daten"
 
 /**
- * POST /admin/orders/:id/abholung/:fulfillment_id/abgeholt — «Wurde abgeholt».
- *
- * Nur für Abholbestellungen (`resolvePickup`); Regeln in
- * ../../../../../../../lib/abholung.ts. Danach läuft Medusas eigener
- * `markOrderFulfillmentAsDeliveredWorkflow`: Er setzt `delivered_at` am
- * Fulfillment und bucht die Menge als geliefert auf die Bestellung. Ein
- * vorheriges «Als versendet markieren» braucht er nicht.
- *
- * Medusas eigene Route …/mark-as-delivered bleibt gesperrt
- * (lib/zugestellt-schutz.ts); diese Route ruft den Workflow direkt auf und
- * ist davon nicht betroffen.
- *
- * `no_notification: true`: Medusa löst danach `delivery.created` aus. Kein
- * Subscriber hier hört darauf, und eine Mail «abgeholt» an die Kundin, die
- * gerade im Laden stand, ist nicht vorgesehen — das Flag hält es so, falls
- * später einer dazukommt.
- *
- * Kein Body. Das Log nennt nur IDs.
+ * POST /admin/orders/:id/abholung/:fulfillment_id/abgeholt, ohne Body
+ * Ruft Medusas Workflow direkt auf, weil die Route …/mark-as-delivered gesperrt ist
+ * (lib/zugestellt-schutz.ts).
+ * `no_notification: true`, damit nie eine Mail «abgeholt» an die Kundin geht, die gerade im Laden
+ * stand. Das Log nennt nur IDs.
  */
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const { id: orderId, fulfillment_id: fulfillmentId } = req.params

@@ -1,22 +1,10 @@
 /**
- * Reine Rechenlogik der /store/price-tiers-Route — bewusst ohne jede
- * Medusa-Abhängigkeit, damit sie sich in Unit-Tests isoliert prüfen lässt.
- *
- * Grundidee: Wir zählen NICHT selbst nach, welche Preiszeile für einen Gast
- * gilt (Preislisten-Status, Datumsfenster, Kundengruppen-Regeln …) — diese
- * Auswertung hat Medusa bereits, und der Warenkorb rechnet mit ihr
- * (`calculatePrices`). Die Route fragt deshalb für jede Mengen-Sprungstelle
- * den berechneten Preis ab und setzt daraus die Staffeltabelle zusammen.
- * Die Anzeige kann so nie von der Abrechnung abweichen.
- *
- * Die Sprungstellen stammen aus den rohen Preiszeilen (`listPrices`),
- * einschliesslich der Zeilen aus Preislisten, die für den Gast gar nicht
- * gelten. Das ist unbedenklich: Eine Sprungstelle ist nur eine MENGE, zu der
- * wir Medusa nach dem gültigen Preis fragen. Liefert eine eingeschränkte
- * Liste (z.B. Händlerpreise je Kundengruppe) die Sprungstelle 50, dann ist
- * der berechnete Gast-Preis bei 50 derselbe wie davor — und
- * `tiersFromProbes` verschmilzt gleiche Nachbarn, sodass von der Liste
- * nichts übrig bleibt. Beträge aus den Rohzeilen werden nie übernommen.
+ * Welche Preiszeile gilt, wertet Medusa aus (`calculatePrices`), wie im Warenkorb. Die Route fragt
+ * für jede Menge, bei der sich der Preis ändern kann, den berechneten Preis ab; so weicht die
+ * Anzeige nie von der Abrechnung ab.
+ * Diese Mengen stammen aus allen rohen Preiszeilen, auch aus Listen, die für Gäste nicht gelten.
+ * Das verrät nichts: Beträge daraus werden nie übernommen, und gleiche Nachbarpreise verschmilzt
+ * `tiersFromProbes`.
  */
 
 export type QuantityRow = {
@@ -24,7 +12,7 @@ export type QuantityRow = {
   max_quantity?: number | string | null
 }
 
-/** Ein bewerteter Punkt: „Was kostet die Variante bei Menge q?" */
+/** Was kostet die Variante bei Menge q? */
 export type Probe = {
   quantity: number
   amount: number | null
@@ -36,35 +24,24 @@ export type Tier = {
   min_quantity: number
   max_quantity: number | null
   amount: number
-  /** Regulärer Preis bei dieser Menge — höher als amount heisst Aktion. */
+  /** Höher als amount heisst Aktion. */
   original_amount: number
   currency_code: string
 }
 
 /**
- * Obergrenze der Preisabfragen pro Request. Jede Sprungstelle kostet eine
- * `calculatePrices`-Abfrage (über alle Varianten des Requests gebündelt);
- * reale Kataloge liegen bei einer Handvoll Stufen. Die Kappung schützt nur
- * gegen pathologische Daten — dann fehlen die hintersten Stufen, statt dass
+ * Jede Menge kostet eine Abfrage. Bei absurden Daten fehlen lieber die hintersten Stufen, als dass
  * die Route zum Denial-of-Service-Vektor wird.
  */
 export const MAX_PROBES = 30
 
 /**
- * Preislisten, die für DIESEN anonymen Request niemals legitim gewinnen
- * können: Sie tragen mindestens eine Regel, deren Attribut der Request gar
- * nicht sendet (allen voran `customer.groups.id` — Händlerpreise).
- *
- * Im Normalfall filtert Medusas `calculatePrices` solche Listen selbst.
- * Dieser Riegel existiert, weil die SQL-Auswertung Preislisten-Regeln NUR
- * dann prüft, wenn der Kontext nach Abzug von `quantity` und `currency_code`
- * noch Attribute enthält (siehe @medusajs/pricing,
- * repositories/pricing.js: der `hasComplexContext=false`-Zweig lässt jede
- * Zeile mit `price.rules_count = 0` durch — auch aus regelbehafteten
- * Listen). Die Route stopft das Loch primär über den Gast-Marker im
- * Kontext; sollte je doch ein Gewinner aus einer solchen Liste kommen,
- * wird er über diese Menge verworfen. Lieber den regulären Preis anzeigen
- * als Händlerpreise an jeden Besucher ausliefern.
+ * Preislisten mit einer Regel, deren Attribut dieser anonyme Request nicht sendet (vor allem
+ * `customer.groups.id`, Händlerpreise).
+ * Zweiter Riegel neben dem Gast-Marker in route.ts: Medusa prüft die Regeln einer Preisliste nur,
+ * wenn der Kontext ausser `quantity` und `currency_code` weitere Attribute enthält
+ * (@medusajs/pricing, repositories/pricing.js, `hasComplexContext`). Lieber den regulären Preis
+ * zeigen als Händlerpreise.
  */
 export function restrictedPriceListIds(
   priceLists: { id: string; price_list_rules?: { attribute: string }[] | null }[],
@@ -81,11 +58,7 @@ export function restrictedPriceListIds(
   return restricted
 }
 
-/**
- * Alle Mengen, an denen sich der Preis ändern KANN: jedes `min_quantity`
- * und jedes `max_quantity + 1` (dort endet eine Zeile, ohne dass zwingend
- * eine neue beginnt). Menge 1 ist immer dabei — sie ist der Einstiegspreis.
- */
+/** Auch `max_quantity + 1`: Dort endet eine Zeile, ohne dass zwingend eine neue beginnt. */
 export function collectQuantityBreakpoints(
   rows: QuantityRow[],
   cap: number = MAX_PROBES
@@ -109,9 +82,8 @@ export function collectQuantityBreakpoints(
 }
 
 /**
- * Aus den bewerteten Punkten die Staffeln bauen: aufsteigend durchgehen,
- * gleiche Nachbarbeträge zu einer Stufe verschmelzen, Lücken (kein gültiger
- * Preis bei dieser Menge) schliessen die laufende Stufe.
+ * Gleiche Nachbarbeträge werden eine Stufe; eine Lücke ohne gültigen Preis schliesst die laufende
+ * Stufe.
  */
 export function tiersFromProbes(
   probes: Probe[],

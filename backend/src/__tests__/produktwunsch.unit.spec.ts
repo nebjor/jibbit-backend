@@ -1,7 +1,3 @@
-/**
- * Produktwunsch aus dem Shop: Validierung, Zähler, Mail-Darstellung, Route.
- */
-
 import { PostProduktwunschSchema } from "../api/store/produktwunsch/validators"
 import { clientKey } from "../lib/client-key"
 import { renderProduktwunsch } from "../lib/produktwunsch"

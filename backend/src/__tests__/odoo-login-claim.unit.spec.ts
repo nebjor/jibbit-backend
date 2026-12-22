@@ -1,16 +1,6 @@
 /**
- * Die Entscheidungstabelle für den Odoo-Umzug.
- *
- * Zwei Fehler, die man einem Import nicht ansieht, hängen an genau diesen
- * Regeln:
- *
- *   - Ein importierter Kunde ohne `provider_identity` bekommt nie eine
- *     Reset-E-Mail. Die Route antwortet trotzdem mit 201.
- *   - Medusas Unique-Index geht über `(email, has_account)`. Wird der
- *     bestehende Datensatz nicht übernommen, entsteht eine zweite Zeile mit
- *     derselben Adresse — und die Bestellhistorie bleibt an der ersten.
- *
- * Beides erzeugt keinen Fehler und keinen Logeintrag. Deshalb hier.
+ * Fehler in diesen Regeln erzeugen weder Fehlermeldung noch Logeintrag, siehe
+ * src/lib/odoo-login-claim.ts.
  */
 
 import { decideClaim, isOdooImport, odooPartnerIdOf } from "../lib/odoo-login-claim"
@@ -20,8 +10,7 @@ const REGISTRIERT = { id: "cus_selbst", hasAccount: true }
 
 describe("isOdooImport", () => {
   it("erkennt beide Marker — die zwei Importwege setzen unterschiedliche", () => {
-    // scripts/import-customers.ts (Odoo-Export) schreibt `source`,
-    // prepare-odoo-logins.ts schreibt zusaetzlich `imported_from`.
+    // import-customers.ts schreibt `source`, prepare-odoo-logins.ts zusätzlich `imported_from`.
     expect(isOdooImport({ source: "odoo" })).toBe(true)
     expect(isOdooImport({ imported_from: "odoo" })).toBe(true)
     expect(isOdooImport({ source: "odoo", imported_from: "odoo" })).toBe(true)
@@ -37,10 +26,7 @@ describe("isOdooImport", () => {
 
 describe("odooPartnerIdOf", () => {
   it("macht aus Zahl und Zeichenkette denselben Vergleichswert", () => {
-    // Der eigentliche Grund fuer diese Funktion: import-customers.ts legt die
-    // ID als ZAHL ab, dieses Modul als String. Ein direkter ===-Vergleich
-    // waere immer falsch — ohne Fehler, ohne Logeintrag, der Abgleich fiele
-    // still auf die E-Mail zurueck.
+    // import-customers.ts legt die ID als Zahl ab, dieses Modul als String.
     expect(odooPartnerIdOf({ odoo_partner_id: 4711 })).toBe("4711")
     expect(odooPartnerIdOf({ odoo_partner_id: "4711" })).toBe("4711")
     expect(odooPartnerIdOf({ odoo_partner_id: 4711 })).toBe(
@@ -68,9 +54,8 @@ describe("decideClaim", () => {
   })
 
   it("übernimmt den importierten Datensatz, statt einen zweiten anzulegen", () => {
-    // Der Kern von Befund (2): eine Neuanlage wäre erlaubt — (email, false)
-    // und (email, true) verletzen den Unique-Index nicht — und würde die
-    // Bestellhistorie vom Konto abhängen.
+    // Eine Neuanlage wäre erlaubt, weil (email, false) und (email, true) den Unique-Index nicht
+    // verletzen, und würde die Bestellhistorie vom Konto abhängen.
     expect(
       decideClaim({ imported: IMPORTIERT, registered: null, identity: null }),
     ).toEqual({ action: "claim", customerId: "cus_import", setHasAccount: true })
@@ -90,10 +75,8 @@ describe("decideClaim", () => {
   })
 
   it("verknüpft eine vorhandene, aber unbeanspruchte Identität, statt sie zu überschreiben", () => {
-    // Eine Identität mit leerem app_metadata gilt emailpass als "claimable"
-    // und wird von register() kommentarlos mit neuem Passwort überschrieben —
-    // ohne Bestätigung per E-Mail. Wer die Adresse kennt, könnte das Konto
-    // übernehmen. Nur zu verknüpfen schliesst diesen Zustand.
+    // Eine Identität mit leerem app_metadata überschreibt register() ohne Bestätigung mit einem
+    // neuen Passwort. Nur das Verknüpfen schliesst diese Lücke.
     expect(
       decideClaim({
         imported: IMPORTIERT,
@@ -112,8 +95,7 @@ describe("decideClaim", () => {
       }),
     ).toEqual({ action: "skip", reason: "bereits-anmeldefaehig" })
 
-    // Auch dann, wenn gar kein Kundendatensatz mehr gefunden wird — die
-    // Verknüpfung ist die Wahrheit, nicht unsere Suche.
+    // Auch ohne gefundenen Kundendatensatz: Massgeblich ist die Verknüpfung.
     expect(
       decideClaim({
         imported: null,
@@ -125,21 +107,14 @@ describe("decideClaim", () => {
 
   it("meldet zwei Datensätze zur selben Adresse, statt zu raten", () => {
     // Entsteht, wenn sich jemand nach dem Import selbst registriert hat.
-    // Welcher der richtige ist, hängt an Bestellungen und Adressen — ein
-    // falsch zusammengeführtes Konto ist schlimmer als ein gemeldetes.
     expect(
       decideClaim({ imported: IMPORTIERT, registered: REGISTRIERT, identity: null }),
     ).toEqual({ action: "conflict", reason: "doppelter-kunde" })
   })
 
   it("meldet die Dublette AUCH DANN, wenn die Anmeldung längst funktioniert", () => {
-    // Der reale Ablauf, gegen ein lokales Medusa nachgestellt: Import ohne
-    // Vorbereitung, danach registriert sich derselbe Mensch selbst. Die
-    // Identität zeigt sauber auf den neuen Datensatz, die Anmeldung geht —
-    // und daneben liegt die zweite Zeile mit der ganzen Bestellhistorie.
-    //
-    // Eine Erfolgsprüfung vor der Dublettenprüfung meldete hier "alles in
-    // Ordnung". Genau das ist der Fehler, den dieses Script finden soll.
+    // Die Anmeldung funktioniert, aber die Bestellhistorie hängt an der zweiten Zeile. Eine
+    // Erfolgsprüfung vor der Dublettenprüfung meldete hier «alles in Ordnung».
     expect(
       decideClaim({
         imported: IMPORTIERT,

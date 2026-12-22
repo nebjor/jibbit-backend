@@ -1,9 +1,3 @@
-/**
- * Abholung im Laden: Schon das Anlegen des Fulfillments schickt die
- * Abholbereit-Mail. Versandbestellungen bekommen dabei nichts; deren
- * Versandbestätigung bleibt bei «Als versendet markieren».
- */
-
 import orderFulfillmentCreatedHandler, { config } from "../subscribers/order-fulfillment-created"
 import shipmentCreatedHandler from "../subscribers/shipment-created"
 

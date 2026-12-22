@@ -1,29 +1,10 @@
 /**
- * E-Mail-Adresse eines Kunden korrigieren — die Regeln, als reine Funktionen.
- *
- * ─── WARUM ES DAS BRAUCHT ─────────────────────────────────────────────────
- *
- * Das Admin-Dashboard sperrt das Feld «E-Mail» für Kunden mit Konto
- * (`@medusajs/dashboard`, edit-customer-form.tsx: `disabled={customer.has_account}`
- * und `email: customer.has_account ? undefined : data.email`). Die Sperre sitzt
- * nur im Formular; die Admin-API nähme die Adresse an. Sie ist trotzdem
- * berechtigt, denn die Adresse steht an DREI Orten:
- *
- *   1. `customer.email` — Anzeige, Suche, Vorgabe für neue Bestellungen.
- *   2. `provider_identity.entity_id` (Provider `emailpass`) — damit meldet sich
- *      die Kundin an, und dorthin geht «Passwort vergessen». Das Passwort
- *      (`provider_metadata.password`) und die Verknüpfung zum Kunden
- *      (`auth_identity.app_metadata.customer_id`) hängen an derselben Zeile
- *      bzw. an deren `auth_identity`; die Adresse selbst steht dort nicht.
- *   3. `order.email` — Kopie zum Zeitpunkt der Bestellung. Versand-, Storno-
- *      und Rückerstattungs-Mails gehen an DIESE Adresse, nicht an die des
- *      Kunden.
- *
- * Wer nur (1) ändert, hat ein Konto, das die neue Adresse anzeigt und sich nur
- * mit der alten anmelden lässt. Deshalb ändert der Workflow
- * `aendereKundenEmailWorkflow` alle drei zusammen oder keine.
- *
- * Getestet in `src/__tests__/kunden-email.unit.spec.ts`.
+ * Das Admin-Dashboard sperrt das Feld «E-Mail» für Kunden mit Konto zu Recht, denn die Adresse
+ * steht an drei Orten:
+ * 1. `customer.email`: Anzeige, Suche, neue Bestellungen
+ * 2. `provider_identity.entity_id` (`emailpass`): Anmeldung und «Passwort vergessen»
+ * 3. `order.email`: Kopie pro Bestellung, dorthin gehen Versand-, Storno- und Rückerstattungs-Mails
+ * Der Workflow `aendereKundenEmailWorkflow` ändert alle drei zusammen oder keine.
  */
 
 import { grussHtml, grussText } from "./mail-gruss"
@@ -34,29 +15,19 @@ import { htmlDocument } from "./order-notification"
 
 export const EMAILPASS = "emailpass"
 
-/** RFC 5321: höchstens 254 Zeichen. */
+/** RFC 5321 */
 export const EMAIL_MAX_LAENGE = 254
 
-/**
- * Bestellungen, die älter sind, werden nie angefasst — auch wenn sie formal
- * noch offen sind. Eine unversendete Bestellung in diesem Alter ist ein
- * Sonderfall, den man im Admin von Hand ansieht.
- */
+/** Ältere Bestellungen werden nie angefasst, auch wenn sie formal offen sind. */
 export const BESTELLUNG_MAX_ALTER_TAGE = 90
 
-/** Status, in denen eine Bestellung abgeschlossen ist oder keine echte Bestellung. */
 const GESCHLOSSENE_STATUS = new Set(["completed", "canceled", "archived", "draft"])
 
-/** Trimmen und klein schreiben. Alles andere bleibt, wie es eingegeben wurde. */
 export function normalisiereEmail(eingabe: unknown): string {
   return typeof eingabe === "string" ? eingabe.trim().toLowerCase() : ""
 }
 
-/**
- * Prüft eine bereits normalisierte Adresse. Bewusst streng und einfach: ein
- * `@`, davor und danach etwas, eine Domain mit Punkt, keine Leer- oder
- * Steuerzeichen. Ob es das Postfach gibt, weiss nur der Mailserver.
- */
+/** Bewusst streng und einfach. Ob es das Postfach gibt, weiss nur der Mailserver. */
 export function pruefeEmail(email: string): string[] {
   if (!email) return ["Bitte eine E-Mail-Adresse eingeben."]
   if (email.length > EMAIL_MAX_LAENGE) {
@@ -85,12 +56,10 @@ export function pruefeEmail(email: string): string[] {
   return []
 }
 
-/** Muster für `$ilike`, das die Adresse wörtlich trifft (`_` und `%` sind dort Platzhalter). */
+/** `_` und `%` sind bei `$ilike` Platzhalter. */
 export function ilikeMuster(email: string): string {
   return email.replace(/[\\%_]/g, (z) => `\\${z}`)
 }
-
-// ─── Bestellungen ─────────────────────────────────────────────────────────
 
 export interface BestellungSicht {
   id: string
@@ -118,15 +87,8 @@ function zeit(wert: unknown): number | null {
 }
 
 /**
- * Offen heisst: es kommt noch eine Sendung, also noch eine Versandbestätigung.
- *
- *   - nicht abgeschlossen, storniert, archiviert oder Entwurf
- *   - mindestens ein Artikel, von dem noch nicht alles versendet ist
- *   - nicht älter als `BESTELLUNG_MAX_ALTER_TAGE`
- *
- * Im Zweifel (kein Datum, keine Artikel geladen) gilt eine Bestellung als
- * NICHT offen: eine Buchhaltungszeile unverändert zu lassen ist der kleinere
- * Fehler.
+ * Offen heisst: Es kommt noch eine Versandbestätigung. Im Zweifel (kein Datum, keine Artikel
+ * geladen) gilt eine Bestellung als nicht offen.
  */
 export function istOffeneBestellung(b: BestellungSicht, jetzt: number = Date.now()): boolean {
   if (!b?.id) return false
@@ -144,7 +106,6 @@ export function istOffeneBestellung(b: BestellungSicht, jetzt: number = Date.now
   })
 }
 
-/** IDs der offenen Bestellungen, deren Adresse von der neuen abweicht. */
 export function waehleBestellungen(
   bestellungen: BestellungSicht[],
   neu: string,
@@ -155,8 +116,6 @@ export function waehleBestellungen(
     .map((b) => b.id)
 }
 
-// ─── Entscheidung ─────────────────────────────────────────────────────────
-
 export interface KundeSicht {
   id: string
   email?: string | null
@@ -164,7 +123,7 @@ export interface KundeSicht {
   first_name?: string | null
 }
 
-/** Die emailpass-Identität, die über `app_metadata.customer_id` an diesem Kunden hängt. */
+/** Über `app_metadata.customer_id` mit dem Kunden verknüpft. */
 export interface IdentitaetSicht {
   /** ID der `provider_identity`-Zeile. */
   id: string
@@ -172,16 +131,15 @@ export interface IdentitaetSicht {
   entity_id: string
 }
 
-/** Eine emailpass-Identität, die die NEUE Adresse schon trägt und nicht diesem Kunden gehört. */
+/** Trägt die neue Adresse schon und gehört nicht diesem Kunden. */
 export interface FremdeIdentitaet {
   auth_identity_id: string
-  /** `app_metadata.customer_id`; `null` bei Admin-Benutzern und unverknüpften Identitäten. */
+  /** `null` bei Admin-Benutzern und unverknüpften Identitäten. */
   customer_id: string | null
 }
 
 export interface KundenEmailLage {
   kunde: KundeSicht
-  /** Alle ANDEREN Kundendatensätze mit der neuen Adresse. */
   andere_kunden: Array<{ id: string; has_account: boolean }>
   identitaet: IdentitaetSicht | null
   fremde_identitaet: FremdeIdentitaet | null
@@ -192,7 +150,6 @@ export interface KundenEmailPlan {
   customer_id: string
   neu: string
   hat_konto: boolean
-  /** Der Kunde hat eine verknüpfte emailpass-Anmeldung (ob sie sich ändert oder nicht). */
   hat_anmeldung: boolean
   kunde_aendern: boolean
   /** Gesetzt, wenn `provider_identity.entity_id` umgeschrieben wird. */
@@ -206,11 +163,8 @@ export type KundenEmailEntscheid =
   | { ok: false; fehler: string; konflikt_kunde_id?: string | null }
 
 /**
- * Entscheidet, was geschrieben wird — oder warum nichts.
- *
- * Zusammengeführt wird NIE. Gehört die neue Adresse schon jemandem, ist das
- * eine Entscheidung über Bestellhistorie und Adressen zweier Datensätze, und
- * die trifft ein Mensch (siehe docs/odoo-datenmigration.md, Abschnitt 7).
+ * Zusammengeführt wird nie: Welcher von zwei Datensätzen gilt, entscheidet ein Mensch
+ * (docs/odoo-datenmigration.md, Abschnitt «Passwörter»).
  */
 export function entscheideKundenEmail(
   lage: KundenEmailLage,
@@ -225,8 +179,7 @@ export function entscheideKundenEmail(
   const hatKonto = Boolean(kunde.has_account)
   const hinweise: string[] = []
 
-  // 1. Unique-Index (email, has_account): dieselbe Adresse mit demselben
-  //    has_account gibt es nur einmal.
+  // Unique-Index (email, has_account)
   const gleicher = lage.andere_kunden.find((k) => k.has_account === hatKonto)
   if (gleicher) {
     return {
@@ -239,9 +192,7 @@ export function entscheideKundenEmail(
     }
   }
 
-  // 2. Unique-Index (entity_id, provider): die Adresse ist schon ein Login.
-  //    Nur ein Hindernis, wenn dieser Kunde selbst ein Login hat, das
-  //    umgeschrieben werden müsste.
+  // Unique-Index (entity_id, provider): nur ein Hindernis, wenn dieser Kunde selbst ein Login hat.
   if (identitaet && fremde_identitaet) {
     const wem = fremde_identitaet.customer_id
       ? `zum Kunden ${fremde_identitaet.customer_id}`
@@ -306,20 +257,14 @@ export function entscheideKundenEmail(
   }
 }
 
-// ─── Mail an die neue Adresse ─────────────────────────────────────────────
-
 export interface EmailKorrigiertInput {
   storeName: string
   firstName?: string | null
-  /** Mit Anmeldung: der Text nennt das Konto und die Anmeldung. */
   mitAnmeldung: boolean
   bestellungen: number
 }
 
-/**
- * Kurze Mitteilung an die NEUE Adresse. Die alte Adresse steht nicht drin:
- * sie war falsch und gehört womöglich jemand anderem.
- */
+/** Nennt die alte Adresse nicht: Sie war falsch und gehört womöglich jemand anderem. */
 export function renderEmailKorrigiert(input: EmailKorrigiertInput): EmailContent {
   const store = input.storeName
   const name = input.firstName?.trim()

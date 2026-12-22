@@ -1,8 +1,7 @@
 # Abholung im Laden
 
 jibbit hat ein Ladenlokal: **Unterwegli 1, 8404 Winterthur**, Mo–Fr 09:00–17:00 (identisch mit dem
-Google-Unternehmensprofil). Onlinebestellungen können dort gratis abgeholt werden. Entscheid des Inhabers vom
-2026-10-05.
+Google-Unternehmensprofil). Onlinebestellungen können dort gratis abgeholt werden.
 
 ## Wie es in Medusa aussieht
 
@@ -18,18 +17,12 @@ demselben Provider (`swiss-shipping_swiss-shipping`) und demselben Versandprofil
 | `metadata` | `{ pickup: true, address: "Unterwegli 1, 8404 Winterthur" }` |
 | Regeln | `enabled_in_store = true`, `is_return = false` (wie der Versand) |
 
-Auf Staging (`api-test.jibbit.ch`, Datenbank wird Produktion) ist sie angelegt: `so_01M45H9J4SFSZ6WMABCR0BBNER`.
 Der Seed (`backend/src/scripts/seed.ts`) legt sie auf einer frischen Installation an und holt sie auf einer
 bestehenden beim nächsten Lauf nach (Prüfung über `type.code`/`data.pickup`, nicht über den Namen).
 
-**Bewusst kein Fulfillment-Set vom Typ `pickup`.** Medusa kennt an einem Lager Fulfillment-Sets vom Typ `shipping`
-und `pickup`. Ein eigenes Pickup-Set brächte eine zweite Service-Zone und einen anderen Reiter im Admin, sonst nichts
-(ausser dass das Dashboard dann selbst «Als abgeholt markieren» statt «Als versendet markieren» zeigen würde — das
-erledigt bei uns das Widget «Abholung», siehe unten):
-Die Store-API liefert die Option so oder so in derselben Liste (`GET /store/shipping-options?cart_id=…`), der Preis
-ist so oder so 0, und Storefront wie Mails lesen die Marker an der Option. Sollte das Lager einmal nicht der Laden
-sein (zwei Standorte), ist der Umzug in ein Pickup-Set am zweiten Lager der richtige Schritt — dann trägt die Option
-dieselben Marker und nichts im Code muss sich ändern.
+**Bewusst kein Fulfillment-Set vom Typ `pickup`.** Es brächte nur eine zweite Service-Zone und einen anderen Reiter im
+Admin; Storefront und Mails lesen ohnehin die Marker an der Option. Erst wenn Lager und Laden an verschiedenen Orten
+sind, gehört die Option in ein Pickup-Set am zweiten Lager, mit denselben Markern.
 
 ## Woran die Abholung erkannt wird — nie am Namen
 
@@ -90,7 +83,7 @@ Rendern und Senden der Mail teilen sich beide Subscriber in `backend/src/lib/shi
 
 ### Abholbereit-Mail verpasst
 
-Früher holte «Als versendet markieren» eine verpasste Abholbereit-Mail nach. Diesen Weg gibt es nicht mehr. Wenn die
+Wenn die
 Mail nicht rausging (beim Fulfillment «Benachrichtigung senden» aus, oder der Versand ist gescheitert — Log
 `[order.fulfillment_created]` / `[notify]`), und die Ware noch nicht abgeholt ist:
 
@@ -114,7 +107,8 @@ Laden» mit Adresse und Abholzeiten (`deliveryBlock()` in `order-notification.ts
 
 Adresse und Abholzeiten stehen an drei Orten, alle müssen mit:
 
-- `backend/src/lib/pickup.ts` (`PICKUP_ADDRESS_LINES`, `PICKUP_HOURS`) — die Mails,
+- `SHOP_PICKUP_ADDRESS` und `SHOP_PICKUP_HOURS` (`docs/shop-config.md`), Vorgabe in
+  `backend/src/lib/shop-config.ts` — die Mails,
 - die Shipping Option im Admin (`data.address`, `type.description`) — nur Freitext, nirgends ausgewertet,
 - `jibbit-frontend/lib/config.ts` (`BUSINESS`, `PICKUP`) — Kasse, Bestellseite, /service/versand, FAQ, Kontakt,
   JSON-LD (`Store` mit `openingHoursSpecification`).
@@ -124,7 +118,6 @@ Und das Google-Unternehmensprofil, von dem die Zeiten stammen.
 ## Offen / bekannt
 
 - Die zweite Option «Free Shipping» (`so_01M206SVAWJGGGGXNYB97VFTSS`, flat 0 mit `item_total >= 69`-Regel) ist ein
-  Überbleibsel vom 2026-09-08 — die Regel wertet in 2.13.6 falsch aus (Kommentar im Seed). Sie wurde hier nicht
-  angefasst (kein Löschen über die Admin-API aus dem Agenten). Prüfen und im Admin löschen.
+  Überbleibsel: Der Standardversand ist ab CHF 69 schon gratis. Im Admin prüfen und löschen, falls es sie noch gibt.
 - Die Lageradresse im Admin heisst «Wintethur» (Tippfehler), Lager «Jibbit Headquarter». Nur kosmetisch; die
   Storefront liest die Adresse aus `lib/config.ts`.

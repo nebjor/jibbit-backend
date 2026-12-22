@@ -4,23 +4,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { mappeAktionen, RohPromotion } from "../../../lib/aktionen"
 
 /**
- * GET /store/aktionen
- *
- * Liefert die aktuell laufenden AUTOMATISCHEN Aktionen für den Aktionsbanner
- * im Shop: `{ aktionen: [{ code, titel, prozent | betrag, waehrung, gilt_ab,
- * gilt_bis, nur_teilsortiment, auf_artikel }] }`.
- *
- * Nur Promotionen mit status "active" und is_automatic: true; das
- * Kampagnenfenster (starts_at/ends_at) muss JETZT enthalten (ohne Kampagne
- * gilt sie unbefristet). Nicht automatische Codes erscheinen nie — die
- * Filterung passiert doppelt (Query und Mapping, siehe lib/aktionen.ts).
- *
- * Wie jede /store/*-Route verlangt sie den Publishable-Key
- * (x-publishable-api-key); der Storefront-Server sendet ihn ohnehin mit.
- * Ein Login braucht es nicht.
- *
- * Abgerechnet wird der Rabatt weiterhin allein von Medusa im Warenkorb —
- * diese Route ist reine Anzeige.
+ * GET /store/aktionen, für den Aktionsbanner im Shop
+ * Codes zum Eintippen dürfen nie erscheinen, darum wird doppelt gefiltert (Query und
+ * lib/aktionen.ts). Reine Anzeige: Den Rabatt rechnet Medusa im Warenkorb.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)

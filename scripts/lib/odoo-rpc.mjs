@@ -1,23 +1,9 @@
-/**
- * Gemeinsamer Odoo-JSON-RPC-Zugang für die Export-Scripte.
- *
- * Warum hier und nicht in jedem Script neu:
- * odoo-export-customers.mjs (res.partner) und odoo-export-orders.mjs
- * (sale.order) reden mit derselben Instanz, melden sich gleich an und müssen
- * beim Feldabgleich dieselbe Nachsicht walten lassen — Odoo 17 kennt nicht
- * jedes Feld, das eine ältere oder neuere Version kennt.
- *
- * Kein npm. Node 20+ (globales fetch) genügt.
- */
-
 import { writeFile, mkdir, chmod } from "node:fs/promises"
 import { join } from "node:path"
 
 /**
- * Zugangsdaten aus der Umgebung lesen.
- *
- * Der API-Key kommt aus Odoo unter: Profil → Konto-Sicherheit →
- * Neuer API-Schlüssel. Bei Odoo Online funktioniert das Passwort nicht.
+ * Der API-Schlüssel kommt aus Odoo: Profil → Konto-Sicherheit → Neuer API-Schlüssel. Bei Odoo
+ * Online funktioniert das Passwort nicht.
  */
 export function odooConfigFromEnv(env = process.env) {
   const url = (env.ODOO_URL ?? "").replace(/\/+$/, "")
@@ -34,10 +20,6 @@ export function odooConfigFromEnv(env = process.env) {
   return { url, db, user, key }
 }
 
-/**
- * Odoo stellt unter /jsonrpc dieselben Dienste bereit wie über XML-RPC,
- * nur als reines JSON — damit brauchen wir keine XML-Bibliothek.
- */
 export function createClient({ url, db, user, key }) {
   let rpcId = 0
   let uid = null
@@ -83,11 +65,7 @@ export function createClient({ url, db, user, key }) {
   }
 
   /**
-   * Nur Felder anfragen, die es in dieser Odoo-Version wirklich gibt.
-   *
-   * Ohne diesen Filter bricht ein search_read mit einem einzigen unbekannten
-   * Feld komplett ab — und der Betreiber steht ohne Export da, statt mit einem
-   * Export, dem eine Spalte fehlt.
+   * Ein einziges Feld, das es in dieser Odoo-Version nicht gibt, bricht den ganzen search_read ab.
    */
   async function existingFields(model, wanted) {
     const all = await kw(model, "fields_get", [[], ["type"]])
@@ -110,10 +88,9 @@ export function createClient({ url, db, user, key }) {
   }
 }
 
-/** Odoo liefert many2one als [id, "Anzeigename"] — wir wollen meist nur die id. */
+/** Odoo liefert many2one als [id, "Anzeigename"]. */
 export const idOf = (v) => (Array.isArray(v) ? v[0] : v || null)
 
-/** … und manchmal doch den Anzeigenamen. */
 export const nameOf = (v) => (Array.isArray(v) ? v[1] : null)
 
 export const chunk = (arr, n) =>
@@ -132,12 +109,8 @@ export function toCsv(rows, fields, separator = ";") {
 }
 
 /**
- * Ausgabedatei schreiben.
- *
- * `personal` markiert Dateien mit Personendaten: die bekommen 0600, damit sie
- * nicht versehentlich für andere Benutzer des Rechners lesbar sind. Das
- * ersetzt keine Verschlüsselung, senkt aber die Fallhöhe, wenn der Export auf
- * einem geteilten Server läuft.
+ * `personal`: Dateien mit Personendaten bekommen 0600, damit andere Benutzer des Rechners sie nicht
+ * lesen können.
  */
 export async function writeOut(outDir, name, data, { personal = false } = {}) {
   await mkdir(outDir, { recursive: true })
@@ -150,19 +123,12 @@ export async function writeOut(outDir, name, data, { personal = false } = {}) {
   return path
 }
 
-/**
- * ISO-Ländercodes nachschlagen.
- *
- * `country_id` kommt als [17, "Switzerland"] — Medusa will "ch". Der Name
- * hilft dabei nicht (Odoo liefert ihn in der Sprache des API-Benutzers),
- * deshalb wird res.country einmal gelesen und als id → Code gemappt.
- */
+/** Odoo liefert `country_id` mit übersetztem Namen, Medusa will den ISO-Code. */
 export async function loadCountryCodes(client) {
   const rows = await client.kw("res.country", "search_read", [[], ["id", "code"]])
   return new Map(rows.map((r) => [r.id, (r.code || "").toUpperCase() || null]))
 }
 
-/** Dasselbe für Kantone/Bundesländer (res.country.state). */
 export async function loadStateCodes(client) {
   const rows = await client.kw("res.country.state", "search_read", [[], ["id", "code"]])
   return new Map(rows.map((r) => [r.id, r.code || null]))

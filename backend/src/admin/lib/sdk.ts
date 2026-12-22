@@ -1,7 +1,4 @@
-/**
- * JS-SDK-Client für Admin-Erweiterungen. Immer diesen Client verwenden,
- * nie fetch() direkt — das SDK setzt Session-Cookie und Auth-Header.
- */
+/** Immer diesen Client verwenden, nie fetch() direkt: Er setzt Session-Cookie und Auth-Header. */
 import Medusa from "@medusajs/js-sdk"
 
 export const sdk = new Medusa({

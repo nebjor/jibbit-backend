@@ -33,15 +33,14 @@ wählen (Daten → Aus Text/CSV).
 
 Tabelle je Variante: Produkt, Variante/SKU, GTIN, Menge, Einstandspreis pro
 Stück, Wert (Menge × Einstandspreis), dazu Totale. Die Mengen aller Lagerorte
-werden summiert (heute gibt es «Lager Zürich»). Gezählt wird der **physische
+werden summiert. Gezählt wird der **physische
 Bestand** (`stocked_quantity`); reservierte, aber noch nicht versandte Ware
 liegt noch im Lager und zählt mit.
 
 ### Wie der Bestand zum Stichtag entsteht
 
-Medusa 2.13 führt **kein Bewegungsjournal**: Ein Inventory-Level kennt nur den
-heutigen Stand, keine Historie (geprüft: die Inventory-Tabellen enthalten nur
-Artikel, Level und Reservierungen). Deshalb:
+Medusa führt **kein Bewegungsjournal**: Ein Inventory-Level kennt nur den
+heutigen Stand, keine Historie. Deshalb:
 
 - **Stichtag = heute:** Live-Bestand.
 - **Stichtag in der Vergangenheit:** Rückrechnung vom heutigen Stand.
@@ -79,16 +78,12 @@ Liste «Gespeicherte Stichtage» zeigt alle und lädt jeden als CSV.
 
 - **Ablage:** Verzeichnis `BUCHHALTUNG_DIR/lagerbestand/` (Compose:
   `/app/buchhaltung`, eigenes Docker-Volume `medusa_buchhaltung`; ohne die
-  Variable `<Arbeitsverzeichnis>/buchhaltung`). Das Repo hat kein eigenes
-  Datenmodul mit Migrationen, eine Datenbanktabelle wäre für ein paar Dateien
-  pro Jahr übertrieben; Dateien auf einem Volume überstehen Neustarts und
-  Deployments. Bewusst **nicht** unter `/app/static`: Das wird öffentlich
+  Variable `<Arbeitsverzeichnis>/buchhaltung`). Bewusst **nicht** unter `/app/static`: Das wird öffentlich
   ausgeliefert, die Dateien enthalten Einstandspreise.
 - Dateien werden **nie überschrieben oder gelöscht** (Name
   `bestand-JJJJ-MM-TT-HHMMSS.json`, Zeit in UTC). Mehrfaches Speichern am
   selben Tag ergibt mehrere Dateien; massgeblich ist die zuletzt gespeicherte.
-- **Beim ersten Deployment** muss das Volume neu angelegt werden
-  (`docker compose up -d` erledigt das). Das Volume `medusa_buchhaltung` gehört
+- Das Volume `medusa_buchhaltung` gehört
   in die Datensicherung (wie `postgres_data`).
 
 ### Einstandspreis pflegen

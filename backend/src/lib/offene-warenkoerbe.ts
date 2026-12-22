@@ -1,9 +1,3 @@
-/**
- * Offene Warenkörbe (carts ohne completed_at, mit mindestens einer Position)
- * für das Admin — reine Funktionen, ohne Datenbankzugriff, damit sie sich
- * ohne Medusa-Instanz testen lassen.
- */
-
 import { betrag } from "./dashboard-verkauf"
 
 export const STANDARD_LIMIT = 20
@@ -12,9 +6,7 @@ export const MAX_LIMIT = 100
 export type WarenkorbFilter = {
   limit: number
   offset: number
-  /** Nur Warenkörbe mit hinterlegter E-Mail-Adresse. */
   nurMitEmail: boolean
-  /** Nur Warenkörbe, die seit mindestens so vielen Stunden ruhen. */
   mindestAlterStunden: number | null
 }
 
@@ -24,7 +16,6 @@ function zahl(wert: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-/** Liest limit/offset/nur_mit_email/min_alter_stunden aus der Query-String-Map. */
 export function parseWarenkorbFilter(q: Record<string, unknown>): WarenkorbFilter {
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(zahl(q.limit) ?? STANDARD_LIMIT)))
   const offset = Math.max(0, Math.floor(zahl(q.offset) ?? 0))
@@ -37,11 +28,8 @@ export function parseWarenkorbFilter(q: Record<string, unknown>): WarenkorbFilte
   }
 }
 
-// Beträge aus query.graph sind BigNumber-Instanzen (Getter numeric/raw.value,
-// kein Feld `value`) — der gemeinsame Helfer kennt alle Formen.
 type Betrag = import("./dashboard-verkauf").Betrag
 
-/** Rohdaten aus query.graph("cart") — nur die Felder, die wir lesen. */
 export type RohWarenkorb = {
   id: string
   created_at: string | Date
@@ -102,7 +90,7 @@ export function formatiereWarenkorb(c: RohWarenkorb) {
       thumbnail: i.thumbnail ?? null,
     })),
     subtotal: betrag(c.subtotal),
-    // Fallback: ist `total` leer/0, aber Positionen vorhanden, Summe der Positionen.
+    // Manchmal ist `total` leer oder 0, obwohl Positionen vorhanden sind.
     total: betrag(c.total) || betrag(c.item_total) || betrag(c.subtotal) ||
       items.reduce((summe, i) => summe + betrag(i.unit_price) * betrag(i.quantity), 0),
     shipping_city: c.shipping_address?.city ?? null,

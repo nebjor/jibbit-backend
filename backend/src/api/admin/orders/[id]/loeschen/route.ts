@@ -7,13 +7,8 @@ import { loescheBestellungWorkflow } from "../../../../../workflows/bestellung-l
 import { PostBestellungLoeschenBody } from "./validators"
 
 /**
- * POST /admin/orders/:id/loeschen — Bestellung (weich) löschen.
- *
- * Nur für angemeldete Admin-Benutzer (alles unter /admin). Ohne die
- * Bestellnummer als `bestaetigung` geschieht nichts. Mit `vorschau: true`
- * wird nur gerechnet; die Bestätigung wird dort nicht verlangt.
- *
- * Das Log nennt nur IDs und Zahlen, keine Personendaten.
+ * POST /admin/orders/:id/loeschen: löscht weich und nur mit der Bestellnummer als `bestaetigung`.
+ * `vorschau: true` rechnet nur. Das Log nennt nur IDs und Zahlen.
  */
 export async function POST(
   req: AuthenticatedMedusaRequest<PostBestellungLoeschenBody>,

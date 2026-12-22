@@ -1,14 +1,6 @@
 /**
- * Weiche für die Redis-Infrastrukturmodule (src/lib/redis-modules.ts).
- *
- * Zwei Dinge dürfen nie still kaputtgehen:
- *
- * 1. OHNE REDIS_URL bleibt es bei Medusas In-Memory-Modulen. Sonst brauchen
- *    lokale Entwicklung, Unit-Tests und `medusa build` plötzlich ein Redis —
- *    die Redis-Module werfen beim Laden, wenn die URL fehlt.
- * 2. MIT REDIS_URL ersetzen die Einträge wirklich die Standardmodule. Ein
- *    Tippfehler im Auflösungspfad liesse den Shop weiter in-memory laufen,
- *    und die einzige Spur wäre eine Logzeile, die niemand liest.
+ * Ohne REDIS_URL muss es bei den In-Memory-Modulen bleiben, sonst brauchen Entwicklung, Tests und
+ * `medusa build` ein Redis. Mit REDIS_URL verriete einen Tippfehler im Pfad nur eine Logzeile.
  */
 
 import { defineConfig } from "@medusajs/framework/utils"

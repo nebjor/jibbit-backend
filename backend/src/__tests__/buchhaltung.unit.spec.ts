@@ -1,9 +1,3 @@
-/**
- * Buchhaltungs-Berichte: Rückrechnung des Lagerbestands, Bewertung mit und
- * ohne Einstandspreis, Monatsauswertung inkl. Rückerstattungen, Jahresgrenzen
- * in Europe/Zurich, CSV-Escaping, Schnappschüsse (Dateien in Temp-Ordner) und
- * die GET-Routen mit gefälschtem Container.
- */
 import { mkdtemp, readdir, rm, rmdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -41,8 +35,6 @@ import {
   speichereSnapshot,
 } from "../lib/buchhaltung-snapshots"
 
-// ------------------------------------------------------------ CSV
-
 describe("CSV", () => {
   it("setzt Zellen mit Semikolon, Anführungszeichen und Umbruch in Anführungszeichen", () => {
     expect(csvZelle("a;b")).toBe('"a;b"')
@@ -69,8 +61,6 @@ describe("CSV", () => {
   })
 })
 
-// ------------------------------------------------------ Einstandspreis
-
 describe("leseEinstandspreis", () => {
   it("liest Zahlen und Texte", () => {
     expect(leseEinstandspreis({ einstandspreis: 1.85 })).toBe(1.85)
@@ -87,8 +77,6 @@ describe("leseEinstandspreis", () => {
     expect(leseEinstandspreis({ einstandspreis: NaN })).toBeNull()
   })
 })
-
-// ------------------------------------------------------------ Stichtag
 
 describe("pruefeStichtag", () => {
   const jetzt = Date.parse("2027-01-15T10:00:00Z")
@@ -108,12 +96,10 @@ describe("pruefeStichtag", () => {
     expect(pruefeStichtag("31.12.2026", jetzt)).toHaveProperty("fehler")
   })
   it("rechnet «heute» in Zürcher Zeit (kurz nach Mitternacht lokal)", () => {
-    // 23:30 UTC am 31.12. ist in Zürich bereits der 1.1.
+    // In Zürich bereits der 1.1.
     expect(zuerichTag(Date.parse("2026-12-31T23:30:00Z"))).toBe("2027-01-01")
   })
 })
-
-// --------------------------------------------- Rückrechnung / Bewertung
 
 const GRENZE = Date.parse("2026-12-31T23:00:00Z") // Ende 31.12.2026 Zürich
 
@@ -325,8 +311,6 @@ describe("lagerCsv", () => {
   })
 })
 
-// ------------------------------------------------------------- Umsatz
-
 function best(p: Partial<RohBestellungBuch> & { id: string; created_at: string }): RohBestellungBuch {
   return {
     status: "pending",
@@ -514,8 +498,6 @@ describe("Zahlungsliste nach Zahlungsdatum", () => {
   })
 })
 
-// --------------------------------------------------------- Schnappschüsse
-
 describe("Schnappschüsse", () => {
   let dir: string
   beforeEach(async () => {
@@ -563,8 +545,6 @@ describe("Schnappschüsse", () => {
     expect(await listeSnapshots(join(dir, "gibt-es-nicht"))).toEqual([])
   })
 })
-
-// ------------------------------------------------------------- Routen
 
 function antwort() {
   const res: any = {

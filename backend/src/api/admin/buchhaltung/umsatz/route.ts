@@ -1,12 +1,7 @@
 /**
- * GET /admin/buchhaltung/umsatz?jahr=JJJJ[&format=csv|zahlungen-csv]
- *
- * Umsatz eines Kalenderjahres (Zürcher Zeit) aus BEZAHLTEN Bestellungen,
- * Definition wie im Verkaufs-Dashboard (src/lib/dashboard-verkauf.ts).
- *  - ohne format: Monatstabelle + Jahressumme + Zahlungssaldo als JSON
- *  - format=csv: alle bezahlten Bestellungen des Jahres (nach Bestelldatum)
- *  - format=zahlungen-csv: Zahlungen und Rückerstattungen nach Zahlungsdatum
- * Rein lesend; Admin-Login nötig (Admin-Routen sind standardmässig geschützt).
+ * GET /admin/buchhaltung/umsatz?jahr=JJJJ[&format=csv
+ * zahlungen-csv]
+ * Nur bezahlte Bestellungen. `csv` geht nach Bestelldatum, `zahlungen-csv` nach Zahlungsdatum.
  */
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"

@@ -4,25 +4,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { backfillProductThumbnails } from "../lib/product-thumbnail"
 
 /**
- * Stündliche Nachpflege: fehlende Vorschaubilder aus der Galerie füllen —
- * Hintergrund und Regeln in lib/product-thumbnail.ts.
- *
- * Zwei Aufgaben:
- *
- *   1. BESTANDSBEREINIGUNG. Die vor dieser Änderung angelegten Produkte haben
- *      Bilder, aber kein Thumbnail. Der erste Lauf nach dem Deployment setzt
- *      alle auf einmal — niemand muss ein Skript starten oder die Produkte
- *      einzeln anfassen.
- *
- *   2. AUFFANGNETZ für den Subscriber (subscribers/product-thumbnail.ts):
- *      geht dort ein Ereignis verloren (Neustart im falschen Moment,
- *      Event-Bus-Schluckauf), zieht dieser Lauf nach.
- *
- * Der Lauf ist idempotent und bei ~30 Produkten billig (eine Abfrage, meist
- * null Schreibzugriffe); ein gesetztes Thumbnail wird nie überschrieben.
- * Er läuft bewusst dauerhaft und nicht mit numberOfExecutions: 1 — als
- * Auffangnetz kostet er nichts und erspart den Sonderfall «einmaliges
- * Aufräumskript, das ein Mensch anstossen muss».
+ * Auffangnetz für subscribers/product-thumbnail.ts, falls dort ein Ereignis verloren geht. Regeln:
+ * lib/product-thumbnail.ts
  */
 
 export default async function productThumbnailBackfillJob(
@@ -38,7 +21,7 @@ export default async function productThumbnailBackfillJob(
       )
     }
   } catch (err) {
-    // Nächster Lauf in einer Stunde — Fehler protokollieren, nicht werfen.
+    // Nicht werfen, der nächste Lauf kommt in einer Stunde.
     logger.error(
       `[thumbnail] Nachpflege fehlgeschlagen: ${
         err instanceof Error ? err.message : "unbekannter Fehler"
@@ -49,5 +32,5 @@ export default async function productThumbnailBackfillJob(
 
 export const config = {
   name: "product-thumbnail-backfill",
-  schedule: "0 * * * *", // stündlich
+  schedule: "0 * * * *",
 }

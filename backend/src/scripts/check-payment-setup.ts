@@ -1,39 +1,8 @@
 /**
- * «Warum sagt die Kasse *Die Zahlung liess sich nicht vorbereiten*?»
- *
- *   cd backend
- *   npx medusa exec ./src/scripts/check-payment-setup.ts
- *
- * Auf dem Server — im Container liegt nur kompilierter Code (`medusa build`),
- * dort heisst die Datei `.js`; `.ts` gilt nur lokal aus dem Quellbaum:
- *
+ * Warum meldet die Kasse «Die Zahlung liess sich nicht vorbereiten»? Liest nur und nennt fehlende
+ * ZAHLS_*-Werte beim Namen, nie den Wert. Hintergrund: src/lib/payment-setup.ts
  *   docker compose exec medusa npx medusa exec ./src/scripts/check-payment-setup.js
- *
- * Der Bericht liest NUR. Er nennt in einem Durchgang:
- *
- *   1. welche zahls.ch-Pflichtwerte in DIESER Umgebung fehlen (nie den Wert
- *      selbst, nur den Namen),
- *   2. welche Zahlungsanbieter in der Datenbank stehen,
- *   3. welche davon an welcher Region hängen,
- *   4. und wo beides nicht zusammenpasst.
- *
- * ─── Warum es diesen Bericht braucht ──────────────────────────────────────
- *
- * Hängt an der Region ein Provider, den der laufende Prozess nicht
- * registriert hat, scheitert `POST /store/payment-collections/:id/
- * payment-sessions` im Payment-Modul mit
- *
- *   Unable to retrieve the payment provider with id: pp_zahls_zahls
- *
- * Medusa macht daraus einen nackten 500 (`unknown_error`). Die Storefront
- * bekommt also keinen Grund geliefert und kann dem Kunden nur sagen, dass
- * es nicht ging. Von aussen ist dieser Fall nicht von einem Ausfall bei
- * zahls.ch zu unterscheiden — dieser Bericht trennt die beiden.
- *
- * `is_enabled` in der Tabelle `payment_provider` hilft dabei NICHT: auf
- * Medusa 2.13.6 wird das Flag nie auf `false` zurückgesetzt (siehe
- * src/lib/payment-setup.ts, Abschnitt «Warum is_enabled dabei nicht hilft»).
- * Es steht hier nur der Vollständigkeit halber.
+ * Lokal heisst die Datei `.ts`, im Container liegt nur kompilierter Code.
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
@@ -80,10 +49,8 @@ export default async function checkPaymentSetup({ container }: ExecArgs) {
   const dbProviders = await paymentModuleService.listPaymentProviders({})
 
   /**
-   * Was dieser Prozess wirklich registriert. Bewusst aus der Umgebung
-   * abgeleitet und nicht aus dem Awilix-Container gelesen: es ist exakt die
-   * Bedingung, die `medusa-config.ts` beim Start auswertet, und sie gilt hier
-   * im selben Prozess mit derselben `.env`.
+   * Aus der Umgebung abgeleitet: Es ist dieselbe Bedingung, die medusa-config.ts beim Start
+   * auswertet.
    */
   const registeredProviderIds = expectedRegisteredProviders(process.env)
 
@@ -98,9 +65,8 @@ export default async function checkPaymentSetup({ container }: ExecArgs) {
     logger.info("(keine)")
   }
   for (const p of dbProviders) {
-    // is_enabled bewusst als "laut DB" ausgewiesen — siehe Kopfkommentar.
     logger.info(
-      `${p.id}  (is_enabled laut DB: ${p.is_enabled}; auf 2.13.6 nicht aussagekräftig)`
+      `${p.id}  (is_enabled laut DB: ${p.is_enabled}; allein nicht aussagekräftig)`
     )
   }
 

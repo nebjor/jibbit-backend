@@ -1,70 +1,18 @@
 /**
- * Odoo-Partner → Medusa-Kunden: die Zuordnung.
- *
- * Diese Datei importiert bewusst NICHTS aus @medusajs. Sie ist reine
- * Rechenlogik und deshalb ohne laufende Datenbank testbar
- * (src/__tests__/odoo-customer-mapping.unit.spec.ts). import-customers.ts
- * benutzt sie und kümmert sich nur noch ums Schreiben.
- *
- * ─── Das Problem ────────────────────────────────────────────────────────────
- *
- * Odoo kennt nur ein Modell für alles, was eine Adresse hat: res.partner.
- * Eine Firma, ihr Einkäufer, ihre Rechnungsadresse und ihr Auslieferungslager
- * sind vier Zeilen in derselben Tabelle, verbunden über `parent_id` und
- * unterschieden über `type`:
- *
- *     Muster Kiosk GmbH        is_company=true   parent_id=null  type=contact
- *     ├─ Anna Beispiel         is_company=false  parent_id=1     type=contact
- *     ├─ Buchhaltung           is_company=false  parent_id=1     type=invoice
- *     └─ Filiale Bahnhof       is_company=false  parent_id=1     type=delivery
- *
- * Medusa kennt zwei Dinge: `customer` (E-Mail = Identität) und
- * `customer_address` (n pro Kunde). Aus vier Odoo-Zeilen wird also EIN Kunde
- * mit mehreren Adressen — nicht vier Kunden.
- *
- * ─── Die Regeln ─────────────────────────────────────────────────────────────
- *
- *  1. Ein Partner wird nur dann ein Medusa-Kunde, wenn er eine brauchbare
- *     E-Mail-Adresse hat. Medusa identifiziert Kunden über die E-Mail; ohne
- *     sie liesse sich der Datensatz später nie einem Login zuordnen.
- *
- *  2. Kinder mit `type` ≠ 'contact' (invoice/delivery/other/private/…) sind
- *     Adressen, keine Kunden — auch dann, wenn sie eine eigene E-Mail haben.
- *     Unbekannte type-Werte gelten als Adresse: Odoo 17 hat mehr
- *     Auswahlwerte, als die Dokumentation nennt, und ein neuer Wert soll den
- *     Import nicht abbrechen.
- *
- *  3. Kinder mit `type` = 'contact' sind Ansprechpersonen. Mit E-Mail werden
- *     sie ein eigener Kunde (mit dem Firmennamen des Elternteils);
- *     ohne E-Mail werden sie übersprungen.
- *
- *  4. Hat die Firma selbst keine E-Mail, ihre Ansprechperson aber schon, dann
- *     erbt die Ansprechperson die Adressen der Firma. Sonst wären genau die
- *     Lieferadressen weg, an die man jahrelang geliefert hat.
- *
- *  5. Mehrere Partner mit derselben E-Mail werden zu einem Kunden
- *     zusammengeführt (Firma + Ansprechperson ist der Normalfall, doppelt
- *     erfasste Privatkunden der Ärgerfall). Welcher Datensatz gewinnt, regelt
- *     `rankGroup` — deterministisch, damit zwei Läufe dasselbe Ergebnis
- *     liefern.
- *
- *  6. Adressen ohne Ländercode werden verworfen. Medusa braucht für Versand
- *     und Steuer einen ISO-Code; eine Adresse ohne Land bricht später im
- *     Checkout ab, statt hier aufzufallen. Mit `defaultCountryCode` lässt sich
- *     ein Land unterstellen (für jibbit: "ch").
- *
- * ─── Was NICHT übernommen wird ──────────────────────────────────────────────
- *
- *  • Passwörter. Odoo hasht anders (PBKDF2 via passlib), Medusa nutzt scrypt
- *    im emailpass-Provider. Ein Hash lässt sich nicht umrechnen. Importierte
- *    Kunden haben deshalb kein Konto (`has_account = false`) und müssen sich
- *    beim ersten Login neu anmelden. Details und die Folgen:
- *    docs/odoo-datenmigration.md, Abschnitt „Passwörter".
- *
- *  • Bestellhistorie. Bleibt in Odoo, siehe scripts/odoo-export-orders.mjs.
- *
- *  • UID/MwSt-Nummer und Sprache landen in `metadata`, nicht in eigenen
- *    Feldern — Medusa hat dafür keine.
+ * Reine Rechenlogik ohne @medusajs-Importe, damit sie ohne Datenbank testbar ist.
+ * Odoo kennt für alles ein Modell, res.partner: Firma, Einkäufer, Rechnungsadresse und Lager sind
+ * vier Zeilen, verbunden über `parent_id` und unterschieden über `type`. Medusa kennt `customer`
+ * (E-Mail = Identität) und `customer_address`.
+ * Regeln:
+ * 1. Nur ein Partner mit brauchbarer E-Mail wird ein Kunde.
+ * 2. Kinder mit `type` ≠ 'contact' sind Adressen, auch mit eigener E-Mail und auch bei unbekannten
+ *    Werten: Odoo hat mehr Auswahlwerte, als die Dokumentation nennt.
+ * 3. Kinder mit `type` = 'contact' werden mit E-Mail ein eigener Kunde, sonst übersprungen.
+ * 4. Hat die Firma keine E-Mail, ihre Ansprechperson aber schon, erbt diese die Adressen der Firma.
+ * 5. Mehrere Partner mit derselben E-Mail werden ein Kunde, siehe `byPrecedence`.
+ * 6. Adressen ohne Ländercode werden verworfen: Sie würden erst im Checkout auffallen.
+ *    `defaultCountryCode` unterstellt ein Land.
+ * Nicht übernommen werden Passwörter und Bestellungen, siehe docs/odoo-datenmigration.md.
  */
 
 /** Eine Zeile aus partners.json (scripts/odoo-export-customers.mjs). */
@@ -122,15 +70,14 @@ export type PlannedAddress = {
 }
 
 export type PlannedCustomer = {
-  /** Normalisiert: getrimmt und kleingeschrieben. Der Abgleichschlüssel. */
+  /** Getrimmt und kleingeschrieben, der Abgleichschlüssel. */
   email: string
   first_name: string | null
   last_name: string | null
   company_name: string | null
   phone: string | null
-  /** Der Partner, der den Datensatz anführt. */
   odoo_partner_id: number
-  /** Alle Partner, die in diesen Kunden geflossen sind (inkl. odoo_partner_id). */
+  /** Inklusive odoo_partner_id. */
   merged_partner_ids: number[]
   metadata: Record<string, string | number | boolean | null>
   addresses: PlannedAddress[]
@@ -148,33 +95,27 @@ export type SkipReason =
 export type SkippedPartner = {
   odoo_partner_id: number
   reason: SkipReason
-  /** Nur IDs, nie Namen oder E-Mail-Adressen — DSG. */
+  /** Nur IDs, nie Namen oder E-Mail-Adressen (DSG). */
   parent_id?: number | null
   /**
-   * Gesetzt, wenn der Partner zwar selbst kein Kunde wird, seine Adressen aber
-   * an eine Ansprechperson übergegangen sind. Ohne diese Unterscheidung meldet
-   * der Import eine Firma als „nicht anlegbar", obwohl ihre Daten sehr wohl
-   * angekommen sind — und der Betreiber sucht in Odoo nach einem Problem, das
-   * keines ist.
+   * Gesetzt, wenn die Adressen an eine Ansprechperson übergegangen sind. Sonst meldete der Import
+   * die Firma als «nicht anlegbar», obwohl ihre Daten angekommen sind.
    */
   represented_by?: number
 }
 
 export type PlanOptions = {
-  /** E-Mail-Adressen, die es in Medusa schon gibt. */
   existingEmails?: Iterable<string>
-  /** Archivierte Partner (active = false) trotzdem übernehmen. */
   includeInactive?: boolean
-  /** Auch Partner ohne customer_rank übernehmen (Lieferanten, Mitarbeiter). */
+  /** Lieferanten, Mitarbeiter. */
   includeNonCustomers?: boolean
-  /** Ländercode für Adressen, bei denen Odoo keines hat, z.B. "ch". */
+  /** Für Adressen ohne Land in Odoo, z. B. "ch". */
   defaultCountryCode?: string
 }
 
 export type ImportPlan = {
-  /** Kunden, die angelegt werden müssen. */
   create: PlannedCustomer[]
-  /** Kunden, deren E-Mail es in Medusa schon gibt — nichts zu tun. */
+  /** In Medusa schon vorhanden, nichts zu tun. */
   existing: PlannedCustomer[]
   skipped: SkippedPartner[]
   stats: {
@@ -194,13 +135,8 @@ export type ImportPlan = {
   }
 }
 
-/**
- * `type`-Werte, die eine Ansprechperson bezeichnen. Alles andere gilt als
- * Adresse — auch unbekannte Werte, siehe Regel 2.
- */
+/** Alles andere gilt als Adresse, auch unbekannte Werte (Regel 2). */
 const CONTACT_TYPES = new Set(["contact"])
-
-// ─── kleine Helfer ───────────────────────────────────────────────────────────
 
 const clean = (v?: string | null): string | null => {
   const s = (v ?? "").trim()
@@ -208,13 +144,7 @@ const clean = (v?: string | null): string | null => {
 }
 
 /**
- * E-Mail auf den Abgleichschlüssel bringen.
- *
- * Odoo lässt in `email` alles zu. Häufig anzutreffen:
- *   "  Anna@Example.CH "        → anna@example.ch
- *   "anna@example.ch, buchhaltung@example.ch"  → anna@example.ch (erste)
- *   "Anna Muster <anna@example.ch>"            → anna@example.ch
- *   "-", "keine", "n/a"                        → null
+ * Odoo lässt in `email` alles zu: mehrere Adressen, "Anna Muster <anna@example.ch>", "-", "keine".
  */
 export function normalizeEmail(raw?: string | null): string | null {
   let s = (raw ?? "").trim()
@@ -222,14 +152,12 @@ export function normalizeEmail(raw?: string | null): string | null {
     return null
   }
 
-  // "Name <adresse>" — die spitzen Klammern gewinnen.
   const angled = s.match(/<([^>]+)>/)
   if (angled) {
     s = angled[1]
   }
 
-  // Mehrere Adressen in einem Feld: die erste zählt, der Rest ist in Medusa
-  // nicht abbildbar (ein Kunde, eine E-Mail).
+  // Ein Kunde hat in Medusa nur eine E-Mail: die erste zählt.
   s = s.split(/[,;\s]+/).filter(Boolean)[0] ?? ""
   s = s.toLowerCase()
 
@@ -242,11 +170,8 @@ export function normalizeEmail(raw?: string | null): string | null {
 }
 
 /**
- * "Anna Muster" → { first: "Anna", last: "Muster" }
- * "Anna Maria von Muster" → { first: "Anna Maria", last: "von Muster" } wäre
- * schöner, ist aber nicht entscheidbar — der letzte Token gewinnt.
- * "Muster, Anna" → { first: "Anna", last: "Muster" } (Odoo-Listenimporte)
- * "Kiosk" → { first: "Kiosk", last: null }
+ * Der letzte Teil gilt als Nachname, "von Muster" ist nicht erkennbar. "Muster, Anna" kommt aus
+ * Odoo-Listenimporten.
  */
 export function splitName(raw?: string | null): {
   first_name: string | null
@@ -276,7 +201,7 @@ export function splitName(raw?: string | null): {
   }
 }
 
-/** Odoo speichert die Sprache als "de_CH" — Medusa-Metadaten mögen "de-CH". */
+/** Odoo: "de_CH". */
 const normalizeLang = (v?: string | null): string | null => {
   const s = clean(v)
   return s ? s.replace("_", "-") : null
@@ -285,7 +210,6 @@ const normalizeLang = (v?: string | null): string | null => {
 const isAddressChild = (p: OdooPartner): boolean =>
   p.parent_id != null && !CONTACT_TYPES.has(p.type ?? "contact")
 
-/** Wie vollständig ist ein Datensatz? Entscheidet Dubletten (Kriterium 4). */
 function completeness(p: OdooPartner): number {
   return [p.name, p.phone ?? p.mobile, p.street, p.city, p.zip, p.country_code].filter(
     (v) => clean(v as string | null | undefined) !== null
@@ -293,19 +217,9 @@ function completeness(p: OdooPartner): number {
 }
 
 /**
- * Welcher von mehreren Partnern mit derselben E-Mail führt den Kunden an?
- *
- * Reihenfolge der Kriterien — bewusst festgelegt, damit derselbe Export
- * zweimal dasselbe Ergebnis liefert und ein zweiter Lauf keine Dublette anlegt:
- *
- *   1. aktiv vor archiviert
- *   2. höherer customer_rank
- *   3. eigenständig (kein parent_id) vor Unterkontakt
- *      — bei „Firma + Ansprechperson mit gleicher Mail" gewinnt die Firma;
- *        Vor- und Nachname holt sich der Kunde danach von der Person.
- *   4. vollständigerer Datensatz
- *   5. jüngeres write_date
- *   6. kleinere Odoo-ID (letzte Instanz, immer entscheidbar)
+ * Welcher Partner führt den Kunden an? Die Kriterien müssen eindeutig sein, damit ein zweiter Lauf
+ * dasselbe ergibt; die kleinere Odoo-ID entscheidet zuletzt. Eigenständig geht vor Unterkontakt: Es
+ * gewinnt die Firma, den Namen holt sich der Kunde von der Person.
  */
 export function byPrecedence(a: OdooPartner, b: OdooPartner): number {
   const active = Number(b.active !== false) - Number(a.active !== false)
@@ -327,18 +241,12 @@ export function byPrecedence(a: OdooPartner, b: OdooPartner): number {
 }
 
 /**
- * Die ganze Gruppe in diese Reihenfolge bringen — nicht nur den Sieger picken.
- *
- * Die Rangfolge der Verlierer ist keine Kosmetik: aus ihr werden fehlende
- * Felder nachgefüllt (`firstOf`). Bliebe sie bei der Reihenfolge im Export,
- * lieferte derselbe Export je nach Sortierung andere Kundendaten — und der
- * Import wäre nicht mehr wiederholbar.
+ * Die ganze Gruppe, nicht nur der Sieger: Aus den übrigen werden fehlende Felder nachgefüllt
+ * (`firstOf`), und das darf nicht von der Reihenfolge im Export abhängen.
  */
 export function rankGroup(group: OdooPartner[]): OdooPartner[] {
   return [...group].sort(byPrecedence)
 }
-
-// ─── Adressen ────────────────────────────────────────────────────────────────
 
 type AddressDraft = {
   address: PlannedAddress | null
@@ -353,8 +261,7 @@ function toAddress(
   const city = clean(p.city)
   const zip = clean(p.zip)
 
-  // Leere Adresszeilen sind in Odoo die Regel, nicht die Ausnahme: jeder
-  // Partner hat die Felder, die wenigsten füllen sie.
+  // Leere Adresszeilen sind in Odoo die Regel.
   if (!street && !city && !zip) {
     return { address: null, skip: null }
   }
@@ -393,18 +300,14 @@ function toAddress(
   }
 }
 
-/** Zwei Adressen gelten als dieselbe, wenn Strasse, PLZ, Ort und Land gleich sind. */
 const addressKey = (a: PlannedAddress): string =>
   [a.address_1, a.postal_code, a.city, a.country_code]
     .map((v) => (v ?? "").toLowerCase().replace(/\s+/g, " ").trim())
     .join("|")
 
 /**
- * Genau eine Rechnungs- und eine Lieferadresse markieren.
- *
- * Medusa erlaubt pro Kunde je ein Default. Odoos `type` liefert die Absicht:
- * 'invoice' → Rechnung, 'delivery' → Lieferung. Gibt es keine solche
- * Unteradresse, übernimmt die erste (= die des Kunden selbst) beide Rollen.
+ * Ohne Unteradresse vom Typ 'invoice' oder 'delivery' übernimmt die erste, also die des Kunden
+ * selbst.
  */
 function markDefaults(
   addresses: PlannedAddress[],
@@ -421,15 +324,9 @@ function markDefaults(
   ;(delivery ?? addresses[0]).is_default_shipping = true
 }
 
-// ─── Der Plan ────────────────────────────────────────────────────────────────
-
 /**
- * Aus den exportierten Odoo-Partnern einen Importplan rechnen.
- *
- * Rein — keine Seiteneffekte, keine Datenbank. Zweimal aufrufen liefert
- * zweimal dasselbe. Genau das macht den Import idempotent: das Ergebnis des
- * ersten Laufs (die angelegten E-Mail-Adressen) wandert als `existingEmails`
- * in den zweiten, und `create` ist dann leer.
+ * Ohne Seiteneffekte. Die bereits angelegten E-Mail-Adressen (`existingEmails`) machen den Import
+ * wiederholbar.
  */
 export function planCustomerImport(
   partners: OdooPartner[],
@@ -452,12 +349,11 @@ export function planCustomerImport(
     list.sort((a, b) => a.id - b.id)
   }
 
-  // ─── 1) Wer kommt als Kunde in Frage? ─────────────────────────────────────
   const candidates: { partner: OdooPartner; email: string }[] = []
 
   for (const p of partners) {
     if (isAddressChild(p)) {
-      continue // Adresse, wird unter 2) eingesammelt
+      continue // Adresse, wird unten eingesammelt
     }
 
     if (p.active === false && !opts.includeInactive) {
@@ -465,7 +361,6 @@ export function planCustomerImport(
       continue
     }
 
-    // customer_rank = 0 heisst „nie als Kunde in Erscheinung getreten".
     // Unterkontakte einer Kundenfirma haben selbst Rang 0 und zählen trotzdem.
     const rank = p.customer_rank ?? 0
     const inheritsRank = p.parent_id != null
@@ -495,10 +390,8 @@ export function planCustomerImport(
 
   const candidateIds = new Set(candidates.map((c) => c.partner.id))
 
-  // ─── 2) Adressen den Kunden zuordnen ──────────────────────────────────────
-  // Jeder Partner steuert seine eigene Adresszeile bei. Adress-Kinder gehen an
-  // den Elternteil — und wenn der selbst kein Kunde ist (keine E-Mail), an
-  // dessen erste Ansprechperson mit E-Mail (Regel 4).
+  // Adress-Kinder gehen an den Elternteil; ist der kein Kunde, an dessen erste Ansprechperson mit
+  // E-Mail (Regel 4).
   const representativeOf = new Map<number, number>()
   for (const p of partners) {
     if (candidateIds.has(p.id)) {
@@ -535,9 +428,7 @@ export function planCustomerImport(
   let addressesWithoutCountry = 0
   let addressesOrphaned = 0
 
-  // Reihenfolge: erst die eigene Zeile des Kunden, dann die Unteradressen.
-  // Dadurch ist addresses[0] die Adresse des Kunden selbst — die Rückfallebene
-  // für beide Defaults.
+  // addresses[0] muss die Adresse des Kunden selbst sein: Rückfall für beide Defaults.
   const inAddressOrder = [
     ...partners.filter((p) => candidateIds.has(p.id)),
     ...partners.filter((p) => !candidateIds.has(p.id)),
@@ -545,8 +436,7 @@ export function planCustomerImport(
 
   for (const p of inAddressOrder) {
     if (p.active === false && !opts.includeInactive && !candidateIds.has(p.id)) {
-      // Archivierte Unteradressen gehören zu einer Adresse, die es nicht mehr
-      // gibt — sie stillschweigend zu übernehmen wäre falsch.
+      // Eine archivierte Unteradresse gibt es nicht mehr.
       continue
     }
 
@@ -579,7 +469,6 @@ export function planCustomerImport(
     addressesFor.set(owner, list)
   }
 
-  // ─── 3) Dubletten über die E-Mail zusammenführen ──────────────────────────
   const groups = new Map<string, OdooPartner[]>()
   for (const c of candidates) {
     const list = groups.get(c.email) ?? []
@@ -606,7 +495,6 @@ export function planCustomerImport(
     const ordered = rankGroup(group)
     const winner = ordered[0]
 
-    // Fehlende Felder von den unterlegenen Datensätzen nachfüllen.
     const firstOf = <T>(pick: (p: OdooPartner) => T | null | undefined): T | null => {
       for (const p of ordered) {
         const v = pick(p)
@@ -617,14 +505,11 @@ export function planCustomerImport(
       return null
     }
 
-    // Firmenname: die Firmenzeile selbst, sonst der Elternteil der Person.
     const companyRow = ordered.find((p) => p.is_company === true)
     const company_name =
       clean(companyRow?.name) ?? firstOf((p) => clean(p.parent_name))
 
-    // Vor-/Nachname: nur Personenzeilen liefern die. Eine Firma heisst
-    // "Muster Kiosk GmbH" — daraus first_name "Muster Kiosk" zu machen wäre
-    // Unsinn, deshalb bleibt das Feld dann leer.
+    // Nur Personenzeilen: Aus "Muster Kiosk GmbH" soll kein Vorname werden.
     const personRow = ordered.find((p) => p.is_company !== true && clean(p.name))
     const names = personRow
       ? splitName(personRow.name)
@@ -653,22 +538,21 @@ export function planCustomerImport(
       metadata: {
         source: "odoo",
         odoo_partner_id: winner.id,
-        // Als String, damit die Liste auch in Admin-Filtern lesbar bleibt.
+        // Als String, damit die Liste in Admin-Filtern lesbar bleibt.
         odoo_partner_ids: merged_partner_ids.join(","),
         odoo_commercial_partner_id: winner.commercial_partner_id ?? null,
         odoo_pricelist: clean(winner.pricelist),
         odoo_vat: firstOf((p) => clean(p.vat)),
         odoo_lang: firstOf((p) => normalizeLang(p.lang)),
         odoo_ref: firstOf((p) => clean(p.ref)),
-        // Merkposten für den „Passwort vergessen"-Ablauf: dieser Kunde hat
-        // (noch) kein Konto, weil das Odoo-Passwort nicht migrierbar ist.
+        // Noch kein Konto, weil das Odoo-Passwort nicht migrierbar ist.
         imported_without_account: true,
       },
       addresses,
     })
   }
 
-  // Stabile Reihenfolge — erleichtert das Vergleichen zweier Probeläufe.
+  // Erleichtert den Vergleich zweier Probeläufe.
   planned.sort((a, b) => a.odoo_partner_id - b.odoo_partner_id)
 
   const create = planned.filter((p) => !existing.has(p.email))

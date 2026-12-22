@@ -1,10 +1,3 @@
-/**
- * Die Wurzel der API-Domain leitet ins Admin-Dashboard.
- *
- * Regression: `https://api-test.jibbit.ch/` antwortete mit Express' nacktem
- * «Cannot GET /». Wer die Adresse eintippt, soll bei der Anmeldung landen.
- */
-
 import { GET } from "../api/route"
 
 function makeRes() {

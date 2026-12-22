@@ -1,24 +1,9 @@
 /**
- * /store/price-tiers — die Staffeltabelle der Produktseite.
- *
- * Hintergrund: Die Preistabelle legt die Mengenstaffeln in die
- * Preisliste „Aktionspreise jibbit.ch"; der Basispreis der Variante ist nur
- * noch der reguläre Einzelpreis. Die Route darf Preislisten deshalb nicht
- * mehr überspringen — aber sie darf auch nicht einfach alle Listen zeigen,
- * sonst stünden künftige Händlerpreise (auf Kundengruppen eingeschränkte
- * Listen) für jeden Gast im Netz.
- *
- * Der Fake-Pricing-Service hier bildet die Auswahlsemantik von Medusas
- * `calculatePrices` nach (@medusajs/pricing, repositories/pricing.js):
- * nur AKTIVE Listen im Datumsfenster zählen, und eine Liste mit Regeln
- * greift nur, wenn der Kontext JEDE Regel erfüllt. Nachgebildet ist auch
- * das dort real existierende Kontextloch: `quantity` und `currency_code`
- * werden vor der Regelauswertung aus dem Kontext entfernt — bleibt nichts
- * übrig, prüft die Abfrage Preislisten-Regeln GAR NICHT. Die Tests belegen,
- * dass die Route dieses Loch nie betritt (Gast-Marker) und dass ihr Riegel
- * selbst dann hält, wenn die Regelauswertung umgangen würde. Die
- * eigentliche Gültigkeitsprüfung übernimmt in Produktion Medusa selbst;
- * hier wird geprüft, dass die Route sie richtig benutzt.
+ * Die Route darf Preislisten nicht überspringen (dort liegen die Staffeln), aber auch keine auf
+ * Kundengruppen eingeschränkten Listen zeigen.
+ * Der Fake bildet Medusas `calculatePrices` nach, samt dem Kontextloch: `quantity` und
+ * `currency_code` zählen nicht als Kontext; bleibt nichts übrig, werden Preislisten-Regeln gar
+ * nicht geprüft (@medusajs/pricing, repositories/pricing.js).
  */
 
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
@@ -29,15 +14,13 @@ import {
   tiersFromProbes,
 } from "../api/store/price-tiers/tiers"
 
-// ─── Fake-Bausteine ───────────────────────────────────────────────
-
 type FakePriceList = {
   id: string
   type: "sale" | "override"
   status: "active" | "draft"
   starts_at?: Date | null
   ends_at?: Date | null
-  /** attribute → erlaubte Werte, z.B. { "customer.groups.id": ["cgrp_x"] } */
+  /** attribute → erlaubte Werte, z. B. { "customer.groups.id": ["cgrp_x"] } */
   rules?: Record<string, string[]>
 }
 
@@ -57,10 +40,7 @@ function makePricingService(
   prices: FakePrice[],
   priceLists: FakePriceList[],
   opts: {
-    /**
-     * Simuliert eine (hypothetische) Auswertung, die Listen-Regeln komplett
-     * übergeht — damit lässt sich der Riegel der Route isoliert testen.
-     */
+    /** Übergeht Listen-Regeln komplett, um den zweiten Riegel der Route isoliert zu testen. */
     ignoreListRules?: boolean
   } = {}
 ) {
@@ -86,8 +66,7 @@ function makePricingService(
     if (pl.starts_at && pl.starts_at > now) return false
     if (pl.ends_at && pl.ends_at < now) return false
     if (opts.ignoreListRules) return true
-    // Das reale Kontextloch: ohne verbleibende Kontext-Attribute prüft
-    // Medusas SQL die price_list_rules überhaupt nicht.
+    // Das Kontextloch, siehe oben.
     if (!hasComplexContext) return true
     return Object.entries(pl.rules ?? {}).every(([attribute, values]) => {
       const given = ruleContext[attribute]
@@ -99,8 +78,7 @@ function makePricingService(
   return {
     calculateCalls,
 
-    // Wie Medusas listPrices: liefert ALLE Zeilen, auch aus Entwurfs- oder
-    // eingeschränkten Listen — Gültigkeit prüft erst calculatePrices.
+    // Wie Medusas listPrices: auch Zeilen aus Entwürfen und eingeschränkten Listen.
     async listPrices(filters: {
       price_set_id: string[]
       currency_code?: string
@@ -132,8 +110,6 @@ function makePricingService(
       const quantity = context.quantity as number | undefined
       calculateCalls.push({ quantity, context })
 
-      // Wie im Original: quantity und currency_code zählen nicht als
-      // Regel-Kontext.
       const ruleContext: Record<string, unknown> = { ...context }
       delete ruleContext.quantity
       delete ruleContext.currency_code
@@ -256,8 +232,6 @@ async function callRoute(
   return res
 }
 
-// ─── Fixtures ─────────────────────────────────────────────────────
-
 const VARIANT = "variant_greengo"
 const PSET = "pset_greengo"
 const LINKS = [{ variant_id: VARIANT, price_set_id: PSET }]
@@ -278,7 +252,7 @@ const price = (
   price_list_id: priceListId,
 })
 
-/** Die echten Greengo-Staffeln (jibbit.ch). */
+/** Die echten Greengo-Staffeln. */
 const greengoListRows = (listId: string) => [
   price(1.95, 1, 9, listId),
   price(1.85, 10, 23, listId),
@@ -286,8 +260,6 @@ const greengoListRows = (listId: string) => [
   price(1.35, 48, 119, listId),
   price(1.3, 120, null, listId),
 ]
-
-// ─── Fall 1: Staffeln liegen NUR in der Preisliste (heutiger Stand) ──
 
 test("Staffeln aus einer aktiven Sale-Preisliste erscheinen in der Tabelle, mit regulärem Preis", async () => {
   const pricing = makePricingService(
@@ -310,9 +282,6 @@ test("Staffeln aus einer aktiven Sale-Preisliste erscheinen in der Tabelle, mit 
   ])
 })
 
-// ─── Fall 2: Staffeln liegen weiterhin im Basispreis ────────────────
-// (13 Varianten stehen nicht auf jibbit.ch und haben keine Preisliste.)
-
 test("Staffeln im Basispreis funktionieren ohne Preisliste weiter", async () => {
   const pricing = makePricingService(
     [price(3.2, 1, 9), price(3.0, 10, null)],
@@ -330,12 +299,10 @@ test("Staffeln im Basispreis funktionieren ohne Preisliste weiter", async () => 
   ])
 })
 
-// ─── Fall 3: beide Quellen — die Preisliste gewinnt, wie im Warenkorb ──
-
 test("Existieren Basis-Staffeln UND eine Override-Preisliste, zeigt die Tabelle die Preisliste — auch wo der Basispreis günstiger wäre", async () => {
   const pricing = makePricingService(
     [
-      // Basispreis mit eigenen Staffeln; ab 10 Stück BILLIGER als die Liste.
+      // Ab 10 Stück billiger als die Liste.
       price(2.5, 1, 9),
       price(1.8, 10, null),
       // Override-Liste: gewinnt im Warenkorb bedingungslos.
@@ -350,22 +317,18 @@ test("Existieren Basis-Staffeln UND eine Override-Preisliste, zeigt die Tabelle 
     currency_code: "chf",
   })
 
-  // Die Basis-Sprungstelle bei 10 erzeugt KEINE eigene Stufe: der Warenkorb
-  // verlangt dort 1.95 (Override), also zeigt die Tabelle dort auch 1.95.
+  // Keine eigene Stufe ab 10: Der Warenkorb verlangt dort ebenfalls 1.95.
   expect((res.body as { tiers: Record<string, unknown[]> }).tiers[VARIANT]).toEqual([
     { min_quantity: 1, max_quantity: 23, amount: 1.95, original_amount: 1.95, currency_code: "chf" },
     { min_quantity: 24, max_quantity: null, amount: 1.4, original_amount: 1.4, currency_code: "chf" },
   ])
 })
 
-// ─── Kundengruppen: eingeschränkte Listen bleiben unsichtbar ────────
-
-/** Basispreis plus Händlerliste (aktiv, aber auf eine Kundengruppe beschränkt). */
+/** Aktiv, aber auf eine Kundengruppe beschränkt. */
 const haendlerFixture = () =>
   [
     [
       price(2.5, 1, null),
-      // Künftige Händlerpreise: deutlich billiger, eigene Staffel ab 50.
       price(1.0, 1, 49, "pl_haendler"),
       price(0.9, 50, null, "pl_haendler"),
     ],
@@ -400,8 +363,7 @@ test("Eine auf eine Kundengruppe eingeschränkte Preisliste erscheint für Gäst
 
   expectNoHaendlerPreise(res.body)
 
-  // Die Route fragt als Gast an: Region ja, aber kein Kunde und keine
-  // Kundengruppe — Medusas Regelauswertung filtert die Händlerliste.
+  // Region ja, aber kein Kunde und keine Kundengruppe.
   for (const call of pricing.calculateCalls) {
     expect(Object.keys(call.context).sort()).toEqual([
       "currency_code",
@@ -422,9 +384,7 @@ test("Auch ohne region_id (nur currency_code) bleibt die Händlerliste unsichtba
 
   expectNoHaendlerPreise(res.body)
 
-  // Ohne den Marker wäre der Kontext nach Abzug von quantity/currency leer
-  // und Medusas SQL prüfte die Listen-Regeln gar nicht (Kontextloch, siehe
-  // Fake oben). Der Marker darf umgekehrt nie eine echte Regel erfüllen.
+  // Ohne den Marker wäre der Kontext leer und die Listen-Regeln blieben ungeprüft.
   for (const call of pricing.calculateCalls) {
     expect(Object.keys(call.context).sort()).toEqual([
       "currency_code",
@@ -437,9 +397,8 @@ test("Auch ohne region_id (nur currency_code) bleibt die Händlerliste unsichtba
 
 test("Riegel: selbst wenn die Regelauswertung die Händlerliste durchliesse, reicht die Route sie nicht durch", async () => {
   const [rows, lists] = haendlerFixture()
-  // Simuliert eine Auswertung, die Listen-Regeln ignoriert — der Gewinner
-  // wäre dann der Händlerpreis. Die Route muss ihn am price_list_id-Riegel
-  // erkennen und auf den regulären Preis (original_amount) zurückfallen.
+  // Der Gewinner wäre hier der Händlerpreis. Die Route muss ihn erkennen und auf original_amount
+  // zurückfallen.
   const pricing = makePricingService(rows, lists, { ignoreListRules: true })
 
   const res = await callRoute(pricing, LINKS, {
@@ -449,9 +408,7 @@ test("Riegel: selbst wenn die Regelauswertung die Händlerliste durchliesse, rei
 
   expectNoHaendlerPreise(res.body)
 
-  // Die Sprungstelle 50 stammt nur aus der Händlerliste — sie darf gar
-  // nicht erst angefragt werden (eingeschränkte Zeilen liefern keine
-  // Sprungstellen).
+  // Die 50 stammt nur aus der Händlerliste und darf gar nicht erst angefragt werden.
   const probed = pricing.calculateCalls.map((c) => c.quantity)
   expect(probed).not.toContain(50)
 })
@@ -485,8 +442,6 @@ test("Entwurfs- und abgelaufene Preislisten zählen nicht", async () => {
   ])
 })
 
-// ─── Reine Helfer ───────────────────────────────────────────────────
-
 describe("collectQuantityBreakpoints", () => {
   test("sammelt min_quantity und max_quantity+1, dedupliziert, enthält immer 1", () => {
     expect(
@@ -500,7 +455,7 @@ describe("collectQuantityBreakpoints", () => {
   })
 
   test("max_quantity ohne Nachfolger erzeugt eine Sprungstelle dahinter", () => {
-    // Zeile endet bei 119 — bei 120 muss neu bewertet werden.
+    // Zeile endet bei 119, bei 120 muss neu bewertet werden.
     expect(
       collectQuantityBreakpoints([{ min_quantity: 48, max_quantity: 119 }])
     ).toEqual([1, 48, 120])

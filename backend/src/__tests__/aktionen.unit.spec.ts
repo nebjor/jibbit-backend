@@ -1,7 +1,3 @@
-/**
- * Aktionen-Mapping: laufend, beendet, noch nicht gestartet, ohne Kampagne,
- * nicht automatisch, Teilsortiment und Titel-Fallback.
- */
 import { mappeAktion, mappeAktionen, RohPromotion } from "../lib/aktionen"
 import { GET } from "../api/store/aktionen/route"
 

@@ -7,17 +7,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { backfillProductThumbnails } from "../lib/product-thumbnail"
 
 /**
- * Setzt das Vorschaubild automatisch, sobald ein Produkt Bilder hat, aber
- * kein Thumbnail — Hintergrund und Regeln in lib/product-thumbnail.ts.
- *
- * Warum ein Subscriber und nicht ein Eingriff in den Update-Pfad: Bilder
- * werden im Admin über das gewöhnliche Produkt-Update gespeichert
- * (updateProductsWorkflow), und das feuert product.updated. Der Subscriber
- * hängt sich dahinter, ohne den Speichervorgang selbst anzufassen oder zu
- * verlangsamen — schlägt er fehl, ist das Produkt trotzdem gespeichert.
- *
- * Schleifenfest: unser eigenes Update feuert wieder product.updated, der
- * zweite Durchlauf findet das Thumbnail gesetzt vor und schreibt nichts.
+ * Regeln: lib/product-thumbnail.ts. Keine Schleife: Das eigene Update löst wieder product.updated
+ * aus, findet dann aber ein gesetztes Thumbnail vor.
  */
 
 type ProductEventData = { id: string } | { id: string }[]
@@ -28,8 +19,7 @@ export default async function productThumbnailHandler({
 }: SubscriberArgs<ProductEventData>) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
 
-  // Die Produkt-Workflows melden je nach Pfad ein einzelnes { id } oder ein
-  // Array davon (Batch-Update). Beides zulassen, Unbrauchbares ignorieren.
+  // Je nach Workflow ein einzelnes { id } oder ein Array (Batch-Update).
   const ids = (Array.isArray(data) ? data : [data])
     .map((entry) => entry?.id)
     .filter((id): id is string => typeof id === "string" && id !== "")
@@ -46,9 +36,7 @@ export default async function productThumbnailHandler({
       )
     }
   } catch (err) {
-    // Nicht werfen: der Speichervorgang des Admins ist längst durch, und die
-    // stündliche Nachpflege (jobs/product-thumbnail-backfill.ts) holt das
-    // Vorschaubild beim nächsten Lauf nach.
+    // Nicht werfen: Die stündliche Nachpflege (jobs/product-thumbnail-backfill.ts) holt es nach.
     logger.error(
       `[thumbnail] Vorschaubild konnte nicht gesetzt werden: ${
         err instanceof Error ? err.message : "unbekannter Fehler"

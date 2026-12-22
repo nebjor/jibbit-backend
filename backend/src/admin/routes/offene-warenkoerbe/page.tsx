@@ -1,11 +1,5 @@
 /**
- * Admin-Seite «Offene Warenkörbe» — Warenkörbe, die nie zur Bestellung
- * wurden (Daten: GET /admin/offene-warenkoerbe, nur lesend).
- *
- * Erscheint als Unterpunkt von «Bestellungen». Status:
- *  - «Kasse begonnen»: es gibt eine Zahlungssitzung, der Kunde war also
- *    mindestens bis zur Zahlungsauswahl gekommen.
- *  - «Nur Warenkorb»: Artikel eingelegt, Kasse nie erreicht.
+ * «Kasse begonnen»: Es gibt eine Zahlungssitzung. «Nur Warenkorb»: Die Kasse wurde nie erreicht.
  * Gast-Warenkörbe haben erst nach dem ersten Kassenschritt eine E-Mail.
  */
 import { defineRouteConfig } from "@medusajs/admin-sdk"
@@ -112,7 +106,7 @@ const OffeneWarenkoerbeSeite = () => {
       }),
   })
 
-  // Antwort defensiv lesen: fehlendes/umbenanntes Feld darf die Seite nie abstürzen lassen.
+  // Defensiv: Ein fehlendes Feld darf die Seite nie abstürzen lassen.
   const carts = useMemo(
     () => (Array.isArray(data?.carts) ? data.carts.filter((c) => !!c) : []),
     [data]

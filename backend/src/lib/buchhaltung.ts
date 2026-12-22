@@ -1,28 +1,14 @@
 /**
- * Buchhaltungs-Berichte (Admin-Seite «Buchhaltung») — reine Funktionen ohne
- * Datenbankzugriff, damit sich alles ohne Medusa-Instanz testen lässt.
- *
- * 1. Lagerbestand per Stichtag, bewertet zum Einstandspreis.
- *    Medusa 2.13 führt KEIN Bewegungsjournal: ein Inventory-Level kennt nur
- *    den aktuellen Stand (stocked_quantity). Beim Erstellen einer Fulfillment
- *    wird stocked_quantity sofort um die versandte Menge verringert, beim
- *    Stornieren der Fulfillment wieder erhöht. Für vergangene Stichtage
- *    rechnen wir deshalb vom heutigen Stand zurück:
- *      Bestand(Stichtag) = Bestand(heute)
- *        + Mengen aus Fulfillments, die NACH dem Stichtag erstellt und nicht
- *          storniert wurden,
- *        - Mengen aus Fulfillments, die VOR dem Stichtag erstellt, aber erst
- *          NACH dem Stichtag storniert wurden (Ware war am Stichtag draussen).
- *    Nicht rekonstruierbar: manuelle Bestandskorrekturen, Wareneingänge,
- *    Retouren und Inventuren nach dem Stichtag. Dafür gibt es die gespeicherten
- *    Stichtags-Schnappschüsse (src/lib/buchhaltung-snapshots.ts).
- *    «Stichtag» heisst: Ende des Tages (24:00) in Europe/Zurich.
- *
- * 2. Umsatz pro Jahr: bezahlte Bestellungen nach Bestelldatum (Definition
- *    «bezahlt» wie im Verkaufs-Dashboard), plus eine Zahlungsliste nach
- *    Zahlungsdatum (Captures/Rückerstattungen) für die Ist-Versteuerung.
- *
- * CSV: UTF-8 mit BOM, Trennzeichen Semikolon, Dezimalpunkt, CRLF.
+ * Medusa führt kein Bewegungsjournal, ein Inventory-Level kennt nur den aktuellen Stand. Beim
+ * Erstellen einer Fulfillment sinkt er sofort, beim Stornieren steigt er wieder. Für vergangene
+ * Stichtage wird deshalb zurückgerechnet:
+ *   Bestand(Stichtag) = Bestand(heute)
+ *     + nach dem Stichtag erstellte, nicht stornierte Fulfillments
+ *     - vor dem Stichtag erstellte, erst danach stornierte Fulfillments
+ * Nicht rekonstruierbar sind Korrekturen, Wareneingänge und Retouren nach dem Stichtag; dafür gibt
+ * es die Schnappschüsse (buchhaltung-snapshots.ts).
+ * «Stichtag» heisst Ende des Tages in Europe/Zurich. Die Zahlungsliste nach Zahlungsdatum dient der
+ * Ist-Versteuerung.
  */
 import {
   betrag,
@@ -38,10 +24,8 @@ import {
 } from "./dashboard-verkauf"
 import type { Betrag } from "./dashboard-verkauf"
 
-/** Schlüssel in variant.metadata: Einstandspreis pro Stück in CHF. */
+/** In variant.metadata, CHF pro Stück. */
 export const EINSTANDSPREIS_KEY = "einstandspreis"
-
-// ---------------------------------------------------------------- Zeit
 
 const tagFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: ZEITZONE,
@@ -59,12 +43,10 @@ const zeitFormat = new Intl.DateTimeFormat("en-CA", {
   minute: "2-digit",
 })
 
-/** Kalendertag «YYYY-MM-DD» in Zürcher Zeit. */
 export function zuerichTag(ms: number): string {
   return tagFormat.format(new Date(ms))
 }
 
-/** «YYYY-MM-DD HH:mm» in Zürcher Zeit. */
 export function zuerichZeit(ms: number): string {
   return zeitFormat.format(new Date(ms)).replace(", ", " ")
 }
@@ -74,11 +56,7 @@ const NUR_DATUM = /^\d{4}-\d{2}-\d{2}$/
 export type StichtagGueltig = { stichtag: string; grenze: number; heute: boolean }
 export type StichtagInfo = StichtagGueltig | { fehler: string }
 
-/**
- * Prüft den Stichtag (nur «YYYY-MM-DD»). `grenze` = Beginn des Folgetags
- * (Zürich), also das Ende des Stichtags. Zukünftige Tage sind ungültig;
- * der heutige Tag zählt als «jetzt» (Live-Bestand).
- */
+/** `grenze` ist der Beginn des Folgetags in Zürich. Der heutige Tag zählt als «jetzt». */
 export function pruefeStichtag(
   stichtag: string | undefined,
   jetzt: number = Date.now()
@@ -92,30 +70,24 @@ export function pruefeStichtag(
   return { stichtag: tag, grenze, heute: tag === heute }
 }
 
-/** [von, bis) des Kalenderjahres in Zürcher Zeit. */
 export function jahresGrenzen(jahr: number): { von: number; bis: number } {
   return { von: zuerichMitternacht(jahr, 1, 1), bis: zuerichMitternacht(jahr + 1, 1, 1) }
 }
 
-// ----------------------------------------------------------------- CSV
-
 /**
- * Eine Zelle als CSV-Text. Zahlen: Dezimalpunkt, ohne Tausendertrenner.
- * Text mit Semikolon, Anführungszeichen oder Zeilenumbruch wird in
- * Anführungszeichen gesetzt (" verdoppelt). Text, der mit = + - @ oder Tab
- * beginnt, bekommt ein vorangestelltes ' (Schutz vor Formeln in Excel).
+ * Zahlen mit Dezimalpunkt, ohne Tausendertrenner. Text, der mit = + - @ oder Tab beginnt, bekommt
+ * ein ' vorangestellt (Schutz vor Formeln in Excel).
  */
 export function csvZelle(wert: string | number | null | undefined): string {
   if (wert === null || wert === undefined) return ""
   if (typeof wert === "number") return Number.isFinite(wert) ? String(wert) : ""
   let s = wert
-  // Reine Zahlen (auch negativ, z. B. «-15.00») sind keine Formeln.
+  // Reine Zahlen wie «-15.00» sind keine Formeln.
   if (/^[=+\-@\t\r]/.test(s) && !/^[-+]?\d+(\.\d+)?$/.test(s)) s = `'${s}`
   if (/[;"\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`
   return s
 }
 
-/** Betrag mit genau zwei Nachkommastellen und Dezimalpunkt («12.50»). */
 export function geldText(n: number | null | undefined): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return ""
   return (Math.round(n * 100) / 100).toFixed(2)
@@ -123,7 +95,6 @@ export function geldText(n: number | null | undefined): string {
 
 export const CSV_BOM = "﻿"
 
-/** Komplettes CSV-Dokument: BOM, Kopfzeile, CRLF, Semikolon. */
 export function csvDokument(
   kopf: string[],
   zeilen: Array<Array<string | number | null | undefined>>
@@ -132,13 +103,7 @@ export function csvDokument(
   return CSV_BOM + alle.join("\r\n") + "\r\n"
 }
 
-// ------------------------------------------------- Einstandspreis lesen
-
-/**
- * variant.metadata.einstandspreis defensiv lesen: Zahl >= 0 oder Text wie
- * «1.85» / «1,85» / «CHF 1.85». Alles andere (leer, negativ, Text) = null,
- * also «Einstandspreis fehlt».
- */
+/** Liest auch «1.85», «1,85» und «CHF 1.85». Alles andere gilt als «Einstandspreis fehlt». */
 export function leseEinstandspreis(
   metadata: Record<string, unknown> | null | undefined
 ): number | null {
@@ -153,8 +118,6 @@ export function leseEinstandspreis(
   if (!Number.isFinite(n) || n < 0) return null
   return n
 }
-
-// --------------------------------------------------- Lagerbestand
 
 export type RohVariante = {
   id: string
@@ -190,11 +153,7 @@ export type RohFulfillment = {
 
 const levelSchluessel = (item: string, ort: string) => `${item}|${ort}`
 
-/**
- * Bestand je (Lagerartikel, Lagerort) zum Stichtag: aktueller Stand,
- * zurückgerechnet über Fulfillments (siehe Kopfkommentar). Ohne `grenze`
- * (Live-Bestand) wird nichts zurückgerechnet.
- */
+/** Ohne `grenze` der Live-Bestand. */
 export function bestandZumStichtag(
   levels: RohLevel[],
   fulfillments: RohFulfillment[],
@@ -217,7 +176,7 @@ export function bestandZumStichtag(
     for (const i of f.items ?? []) {
       if (!i?.inventory_item_id) continue
       const k = levelSchluessel(i.inventory_item_id, f.location_id)
-      // Nur Orte mit Level zählen — sonst entstünde ein Phantombestand.
+      // Nur Orte mit Level zählen, sonst entstünde ein Phantombestand.
       if (!karte.has(k)) continue
       karte.set(k, (karte.get(k) ?? 0) + vorzeichen * betrag(i.quantity))
     }
@@ -231,14 +190,13 @@ export type LagerPosition = {
   gtin: string
   produkt: string
   variante: string
-  /** Bestand zum Stichtag (kann bei Rückrechnung negativ ausfallen). */
+  /** Kann bei der Rückrechnung negativ ausfallen. */
   menge: number
-  /** Heutiger Bestand, zum Vergleich. */
   menge_heute: number
   einstandspreis: number | null
-  /** menge × einstandspreis; null, wenn der Einstandspreis fehlt. */
+  /** null, wenn der Einstandspreis fehlt. */
   wert: number | null
-  /** false: manage_inventory ist aus, Menge ist nur der gezählte Stand. */
+  /** false: manage_inventory ist aus. */
   bestand_verwaltet: boolean
 }
 
@@ -254,7 +212,7 @@ export type LagerSumme = {
 
 export type LagerAntwort = {
   stichtag: string
-  /** true: heutiger Live-Stand, keine Rückrechnung. */
+  /** true: heutiger Stand, keine Rückrechnung. */
   live: boolean
   summe: LagerSumme
   positionen: LagerPosition[]
@@ -262,10 +220,8 @@ export type LagerAntwort = {
 }
 
 /**
- * Lagerbestand je Variante. Eine Variante mit mehreren Lagerartikeln
- * (Stückliste) zählt so viele Einheiten, wie der knappste Artikel hergibt
- * (Bestand ÷ required_quantity, abgerundet). Varianten ohne Lagerartikel
- * erscheinen nicht (kein Bestand geführt) und werden in den Hinweisen gezählt.
+ * Bei mehreren Lagerartikeln (Stückliste) zählt der knappste Artikel. Varianten ohne Lagerartikel
+ * erscheinen nicht, werden aber in den Hinweisen gezählt.
  */
 export function berechneLagerbestand(
   varianten: RohVariante[],
@@ -385,7 +341,6 @@ export type CsvPosition = Pick<
   "sku" | "gtin" | "produkt" | "variante" | "menge" | "einstandspreis" | "wert"
 >
 
-/** CSV des Lagerbestands; fehlender Einstandspreis = leere Zellen + Hinweis. */
 export function lagerCsv(
   stichtag: string,
   positionen: CsvPosition[],
@@ -406,8 +361,6 @@ export function lagerCsv(
   return csvDokument(LAGER_KOPF, zeilen)
 }
 
-// ------------------------------------------------------------- Umsatz
-
 type RohZahlung = {
   id?: string | null
   provider_id?: string | null
@@ -422,7 +375,7 @@ export type RohBestellungBuch = Omit<RohBestellung, "payment_collections"> & {
   } | null> | null
 }
 
-/** Zusätzliche Felder (zu BESTELL_FELDER) für Anbieter und Zahlungsdaten. */
+/** Zusätzlich zu BESTELL_FELDER. */
 export const BUCHHALTUNG_ZUSATZFELDER = [
   "payment_collections.payments.id",
   "payment_collections.payments.provider_id",
@@ -476,7 +429,6 @@ function nummer(b: RohBestellungBuch): string {
   return b.display_id != null ? String(b.display_id) : b.id
 }
 
-/** Bezahlte Bestellungen mit Bestelldatum im Jahr (Zürcher Zeit), nach Datum. */
 export function bezahlteImJahr(
   bestellungen: RohBestellungBuch[],
   jahr: number
@@ -487,10 +439,7 @@ export function bezahlteImJahr(
     .sort((a, b) => zeitpunkt(a) - zeitpunkt(b) || nummer(a).localeCompare(nummer(b)))
 }
 
-/**
- * Zwölf Monate (auch leere) plus Jahressumme. Rückerstattungen werden dem
- * Monat der Bestellung zugeordnet (wie im Verkaufs-Dashboard).
- */
+/** Zwölf Monate, auch leere. Rückerstattungen zählen zum Monat der Bestellung. */
 export function umsatzProMonat(
   bestellungen: RohBestellungBuch[],
   jahr: number
@@ -538,7 +487,6 @@ export function umsatzProMonat(
   return { monate, summe }
 }
 
-/** Alle bezahlten Bestellungen des Jahres als Liste. */
 export function umsatzBestellungen(
   bestellungen: RohBestellungBuch[],
   jahr: number
@@ -580,7 +528,6 @@ export const UMSATZ_KOPF = [
   "Zahlungs-ID",
 ]
 
-/** CSV aller bezahlten Bestellungen des Jahres, mit Summenzeile. */
 export function umsatzCsv(liste: UmsatzBestellung[]): string {
   const zeilen: Array<Array<string | number | null>> = liste.map((b) => [
     b.nummer,
@@ -613,10 +560,8 @@ export function umsatzCsv(liste: UmsatzBestellung[]): string {
 }
 
 /**
- * Zahlungsliste nach Zahlungsdatum: Captures und Rückerstattungen, deren
- * Datum (Zürcher Zeit) ins Jahr fällt — unabhängig vom Bestelldatum und vom
- * Bestellstatus (eingegangenes Geld ist eingegangen). Captures/Refunds ohne
- * Datum fallen auf das Bestelldatum zurück.
+ * Nach Zahlungsdatum, unabhängig vom Bestellstatus: Eingegangenes Geld ist eingegangen. Ohne Datum
+ * gilt das Bestelldatum.
  */
 export function zahlungsposten(bestellungen: RohBestellungBuch[], jahr: number): Zahlungsposten[] {
   const { von, bis } = jahresGrenzen(jahr)

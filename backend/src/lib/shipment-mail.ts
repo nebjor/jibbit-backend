@@ -11,35 +11,20 @@ import {
 } from "./shipping-notification"
 
 /**
- * Versandbestätigung bzw. Abholbereit-Mail zu einem Fulfillment: laden,
- * rendern, senden. Gebraucht von zwei Subscribern:
- *
- *   - `shipment.created` («Als versendet markieren»): Versandbestätigung.
- *     Bei Abholbestellungen ist «Als versendet markieren» gesperrt
- *     (./abholung-schutz.ts); kommt das Event trotzdem (Sperre liess bei einem
- *     Datenbankfehler durch, ältere Bestellungen), geht die Abholbereit-Mail.
- *   - `order.fulfillment_created` (Fulfillment anlegen, «Artikel erfüllen»):
- *     NUR bei Abholung die Abholbereit-Mail (`onlyPickup`). Beim Versand
- *     geht hier nichts raus — dort ist erst «versendet» das Signal.
- *
- * Beide senden unter demselben Schlüssel `shipping-confirmation:<Fulfillment-ID>`.
- * Das Notification-Modul verschickt zu einem Schlüssel, der schon eine nicht
- * fehlgeschlagene Notification hat, keine zweite (siehe ./notify.ts). Ein
- * `shipment.created` zu einem Abhol-Fulfillment, das schon die
- * Abholbereit-Mail hatte, löst darum keine zweite aus.
- *
- * Nichts hier darf die Aktion im Admin scheitern lassen: Fehler landen im Log.
+ * Gebraucht von zwei Subscribern: `shipment.created` schickt die Versandbestätigung,
+ * `order.fulfillment_created` nur bei Abholung die Abholbereit-Mail (`onlyPickup`).
+ * Beide senden unter demselben Schlüssel pro Fulfillment, darum geht nie eine zweite Mail raus.
+ * Fehler landen im Log und lassen die Aktion im Admin nie scheitern.
  */
 
 export interface ShipmentMailRequest {
   fulfillmentId: string | null | undefined
-  /** Bestell-ID aus dem Event, falls es eine mitliefert; sonst über die Verknüpfung am Fulfillment. */
+  /** Fehlt sie im Event, wird sie über das Fulfillment gesucht. */
   orderId?: string | null
   /** Schalter «Benachrichtigung senden» im Admin, umgekehrt. */
   noNotification?: boolean | null
-  /** Name des Events: Präfix im Log und `trigger_type` der Notification. */
+  /** Name des Events, für Log und `trigger_type`. */
   trigger: string
-  /** Nur bei Abholung im Laden senden; beim Versand still nichts tun. */
   onlyPickup?: boolean
 }
 
@@ -52,8 +37,7 @@ const FULFILLMENT_FIELDS = [
   "order.id",
 ]
 
-// Die Menge steht in `items.detail`; die Lagerartikel braucht es, um bei Sets
-// die Stückzahl der Sendung richtig zu rechnen.
+// Die Menge steht in `items.detail`; die Lagerartikel braucht es für die Stückzahl bei Sets.
 const ORDER_FIELDS = [
   "id",
   "display_id",
@@ -63,7 +47,6 @@ const ORDER_FIELDS = [
   "items.variant.inventory_items.required_quantity",
   "items.variant.inventory_items.inventory.id",
   "shipping_address.*",
-  // Abholung im Laden: dann heisst «versendet» hier «abholbereit», siehe ./pickup.ts.
   "shipping_methods.*",
   "metadata",
 ]
@@ -124,8 +107,6 @@ export async function sendShipmentMail(
     return
   }
 
-  // Bei Abholung heisst das Fulfillment «abholbereit»; die Mail sagt dann das
-  // und nicht «unterwegs».
   order.pickup = await resolvePickup(query, order, logger)
   if (onlyPickup && !order.pickup) return
 
@@ -147,15 +128,11 @@ export async function sendShipmentMail(
 
   await sendEmail(container, {
     to: order.email,
-    // Zwei Namen für dieselbe Mail, damit das Log sagt, welche es war.
     template: order.pickup ? "pickup-ready" : "shipping-confirmation",
     content,
     trigger,
     resourceId: shipment.id,
     data: { order_id: order.id, fulfillment_id: shipment.id },
-    // Ein Schlüssel pro Fulfillment, egal welches Event: Feuert das Event noch
-    // einmal oder kommt bei Abholung nach dem Fulfillment doch noch
-    // `shipment.created`, geht keine zweite Mail raus.
     idempotencyKey: `shipping-confirmation:${shipment.id}`,
   })
 }

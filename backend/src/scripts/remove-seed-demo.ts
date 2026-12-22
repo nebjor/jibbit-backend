@@ -1,36 +1,9 @@
 /**
- * Entfernt die Demo-Produkte, die seed.ts anlegt.
- *
- * ─── WOFÜR ────────────────────────────────────────────────────────────────
- *
- * `seed.ts` legt neben Region, Währung, Verkaufskanal und Lagerort auch 13
- * Beispielprodukte an. Die sind beim Aufbau nützlich — sie beweisen, dass die
- * Kette Storefront → Medusa steht, bevor echte Daten da sind. Sobald der echte
- * Katalog importiert ist, stehen sie im Weg: Sie sind von echten Artikeln kaum
- * zu unterscheiden, haben erfundene Preise und keine Mengenstaffeln, und sie
- * schleppen Kategorien mit, die es im Sortiment gar nicht gibt
- * («Kräutermischungen»).
- *
- * ─── WARUM EINE FESTE LISTE ───────────────────────────────────────────────
- *
- * Gelöscht wird ausschliesslich, was hier namentlich steht. Keine Heuristik
- * über Erstellungsdatum, fehlende Bilder oder «hat keine Staffelpreise» — bei
- * so etwas löscht man irgendwann echte Ware. Die Liste stammt aus seed.ts; wer
- * dort Produkte ergänzt, muss sie hier nachtragen.
- *
- * Kategorien werden nur entfernt, wenn danach KEIN Produkt mehr darin liegt.
- * `papers`, `filter` und `zubehoer` überleben deshalb automatisch, ohne dass
- * sie hier auftauchen müssten.
- *
- * PROBELAUF IST DER NORMALFALL — gelöscht wird nur mit dem Wort `schreiben`:
- *
- *   npx medusa exec ./src/scripts/remove-seed-demo.js
+ * Entfernt die Demo-Produkte aus seed.ts. Ohne `schreiben` ein Probelauf, siehe script-args.ts.
  *   npx medusa exec ./src/scripts/remove-seed-demo.js schreiben
- *
- * `dry-run` bleibt als ausdrücklicher Probelauf erlaubt (ohne Wirkung).
- * Argumente ohne Bindestrich-Präfix — `medusa exec` lehnt unbekannte Optionen
- * ab, siehe script-args.ts. Unbekannte oder vertippte Argumente brechen den
- * Lauf ab.
+ * Bewusst eine feste Liste, keine Heuristik: Sonst löscht man irgendwann echte Ware. Wer in seed.ts
+ * Produkte ergänzt, muss sie hier nachtragen. Kategorien fallen nur weg, wenn danach kein Produkt
+ * mehr darin liegt.
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
@@ -42,7 +15,6 @@ import {
 
 import { applyHint, parseScriptArgs, resolveRunMode } from "./script-args"
 
-/** Exakt die Produkte aus seed.ts. Reihenfolge wie dort. */
 const SEED_HANDLES = [
   "raw-classic-king-size-slim",
   "raw-black-organic-hemp-1-1-4",
@@ -63,7 +35,6 @@ export default async function removeSeedDemo({ container, args }: ExecArgs) {
   const logger = container.resolve("logger")
   const opts = parseScriptArgs(args)
 
-  // Modus und Argumente ZUERST — ohne `schreiben` bleibt alles ein Probelauf.
   const mode = resolveRunMode(opts, {}, logger)
   if (!mode) {
     return
@@ -96,7 +67,6 @@ export default async function removeSeedDemo({ container, args }: ExecArgs) {
     )
   }
 
-  // Bestand VOR dem Löschen, damit die Zahl am Ende einen Vergleich hat.
   const before = await productService.listProducts({})
 
   if (dryRun) {
@@ -112,12 +82,7 @@ export default async function removeSeedDemo({ container, args }: ExecArgs) {
     logger.info(`${found.length} Demo-Produkte gelöscht.`)
   }
 
-  // ─── Leere Kategorien aufräumen ─────────────────────────────────────────
-  //
-  // Erst nach dem Löschen zählen: Eine Kategorie gilt als leer, wenn kein
-  // Produkt mehr auf sie zeigt. So verschwinden «Kräutermischungen» und die
-  // doppelten Filter-Kategorien von selbst, während papers/filter/zubehoer
-  // stehen bleiben, ohne dass sie hier genannt werden müssten.
+  // Erst nach dem Löschen zählen.
   const categoryService = container.resolve(Modules.PRODUCT)
   const categories = await categoryService.listProductCategories(
     {},

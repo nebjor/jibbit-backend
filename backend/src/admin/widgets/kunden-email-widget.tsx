@@ -1,12 +1,6 @@
 /**
- * Widget «E-Mail-Adresse korrigieren» auf der Kundenseite.
- *
- * Das Formular «Bearbeiten» des Dashboards sperrt das Feld E-Mail, sobald der
- * Kunde ein Konto hat. Dieses Widget ändert die Adresse an allen Orten
- * zusammen: Kundendatensatz, Anmeldung und offene Bestellungen. Regeln und
- * Gründe: src/lib/kunden-email.ts, docs/kunden-email-aendern.md.
- *
- * Ablauf: Adresse eingeben → «Prüfen» zeigt, was geändert würde → «Speichern».
+ * Das Dashboard sperrt das Feld E-Mail, sobald der Kunde ein Konto hat. Dieses Widget ändert die
+ * Adresse an allen Orten zusammen, siehe docs/kunden-email-aendern.md.
  * Gespeichert werden kann nur, was gerade geprüft wurde.
  */
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
@@ -124,7 +118,6 @@ const KundenEmailBearbeiten = ({ customer }: { customer: HttpTypes.AdminCustomer
     setOffen(o)
   }
 
-  // Jede Änderung der Eingabe macht die Prüfung ungültig.
   const setze = (teil: Partial<Eingabe>) => {
     setEingabe((alt) => ({ ...alt, ...teil }))
     setVorschau(null)

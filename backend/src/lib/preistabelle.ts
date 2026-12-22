@@ -1,12 +1,8 @@
 /**
- * Preistabelle eines Produkts — reine Logik ohne @medusajs-Importe.
- *
- * Ein Produkt = eine Variante. Gespeichert wird in Medusas eigenen Preisen:
- *   - Basispreis der Variante  = regulärer Preis (eine Zeile, im Shop durchgestrichen)
- *   - Preisliste «Aktionspreise …» (Typ sale; Titel aus der Shop-Konfiguration) = die Staffel
- *     «ab Menge → Stückpreis» (price.min_quantity/max_quantity)
- * Medusa wählt pro Menge die passende Staffel und liefert original_amount
- * (regulär) und calculated_amount (Aktion) — der Warenkorb rechnet damit.
+ * Gespeichert wird in Medusas eigenen Preisen:
+ * - Basispreis der Variante: regulärer Preis, im Shop durchgestrichen
+ * - Preisliste vom Typ sale: Staffel «ab Menge → Stückpreis» (min_quantity/max_quantity)
+ * Medusa wählt pro Menge die Staffel; der Warenkorb rechnet mit calculated_amount.
  */
 
 import { getShopConfig } from "./shop-config"
@@ -17,9 +13,8 @@ export const PREISTABELLE_METADATA_KEY = "preistabelle"
 export const LABEL_MAX = 30
 
 /**
- * Titel aus SHOP_PRICE_LIST_TITLE (jibbit-Default «Aktionspreise jibbit.ch»).
- * Bestehende Preislisten werden per Titel gefunden — den Wert also nie ändern,
- * ohne die Liste in der Datenbank mit umzubenennen.
+ * Die Liste wird per Titel gefunden: den Wert nie ändern, ohne sie in der Datenbank mit
+ * umzubenennen.
  */
 export function aktionspreisliste() {
   return {
@@ -31,9 +26,9 @@ export function aktionspreisliste() {
 export type PreisZeile = {
   min_quantity: number
   amount: number
-  /** Optional: id eines Produktbilds, z.B. das Foto der 24er-Box. */
+  /** id eines Produktbilds, z. B. das Foto der 24er-Box. */
   image_id?: string | null
-  /** Optional: Bezeichnung im Shop statt «24 Stück». */
+  /** Bezeichnung im Shop statt «24 Stück». */
   label?: string | null
 }
 
@@ -48,7 +43,6 @@ export type StufenExtra = {
   label?: string
 }
 
-/** Teilmenge einer Medusa-Preiszeile. */
 export type PreisRow = {
   id?: string
   amount: number | string
@@ -130,7 +124,7 @@ export function pruefePreistabelle({ regulaerer_preis, zeilen }: Preistabelle): 
   return fehler
 }
 
-/** Basispreis der Variante: der reguläre Preis, ohne ihn der Preis ab 1 Stück. */
+/** Ohne regulären Preis der Preis ab 1 Stück. */
 export function basisPreis(t: Preistabelle, currency = PREISTABELLE_CURRENCY): PreisInput {
   return {
     amount: Number(t.regulaerer_preis ?? sortiere(t.zeilen)[0].amount),
@@ -140,11 +134,7 @@ export function basisPreis(t: Preistabelle, currency = PREISTABELLE_CURRENCY): P
   }
 }
 
-/**
- * Staffel für die Aktionspreisliste: lückenlos, oberste Zeile offen. Ein
- * einziger Preis ohne regulären Preis braucht keine Liste — er steht dann
- * nur als Basispreis.
- */
+/** Lückenlos, oberste Zeile offen. Ein einziger Preis ohne regulären Preis braucht keine Liste. */
 export function staffelPreise(t: Preistabelle, currency = PREISTABELLE_CURRENCY): PreisInput[] {
   const sortiert = sortiere(t.zeilen)
   if (sortiert.length === 1 && t.regulaerer_preis == null) return []
@@ -159,10 +149,6 @@ export function staffelPreise(t: Preistabelle, currency = PREISTABELLE_CURRENCY)
 const istChfOhneRegeln = (p: PreisRow, currency: string) =>
   !(Number(p.rules_count ?? 0) > 0) && String(p.currency_code).toLowerCase() === currency
 
-/**
- * Medusa-Preise → Tabelle. `basis` sind die Basispreise der Variante,
- * `liste` ihre Preise in der Aktionspreisliste.
- */
 export function tabelleAusPreisen(
   basis: PreisRow[],
   liste: PreisRow[],
@@ -205,9 +191,8 @@ export function tabelleAusPreisen(
 }
 
 /**
- * Basispreise, die nicht zur Tabelle gehören (andere Währungen, Regionspreise).
- * Medusa löscht beim Speichern jeden Basispreis, der nicht mitgeschickt wird —
- * diese gehen deshalb mit ihrer id unverändert zurück.
+ * Andere Währungen und Regionspreise: Medusa löscht beim Speichern jeden Basispreis, der nicht
+ * mitgeschickt wird.
  */
 export function zuBehaltendePreise(
   basis: PreisRow[],
@@ -224,7 +209,6 @@ export function zuBehaltendePreise(
     }))
 }
 
-/** Zeilen mit Bild oder Bezeichnung — die landen in der Produkt-Metadata. */
 export function stufenExtras(zeilen: PreisZeile[]): StufenExtra[] {
   return zeilen
     .map((z) => {
@@ -252,7 +236,7 @@ export function leseStufenExtras(
     }))
 }
 
-/** Ersetzt nur `preistabelle` — Medusa überschreibt metadata beim Update als Ganzes. */
+/** Medusa überschreibt metadata beim Update als Ganzes. */
 export function metadataMitExtras(
   bestehend: Record<string, unknown> | null | undefined,
   extras: StufenExtra[]
@@ -271,9 +255,8 @@ export function pruefeBilder(zeilen: PreisZeile[], produktBildIds: string[]): st
 }
 
 /**
- * Preis-ids, die ein Batch-Request auf eine Preisliste ändert oder löscht,
- * ohne selbst Mengen zu nennen — so sieht das Standard-Preisraster des
- * Admins aus, das je Währung nur eine Zelle kennt.
+ * Preis-ids, die ein Batch-Request ohne Mengenangabe ändert oder löscht. So sieht das
+ * Standard-Preisraster des Admins aus, das je Währung nur eine Zelle kennt.
  */
 export function listenpreisIdsOhneMengen(body: unknown): string[] {
   const b = body as { update?: unknown; delete?: unknown } | null
@@ -291,10 +274,8 @@ export function listenpreisIdsOhneMengen(body: unknown): string[] {
 }
 
 /**
- * Soll-Staffel gegen die gespeicherten Listenpreise, abgeglichen über die
- * «ab»-Menge. Medusa legt beim Batch-Create einen Preis mit gleicher Menge
- * auf die bestehende Zeile — neu anlegen und alt löschen zugleich würde die
- * Zeile deshalb entfernen.
+ * Abgeglichen über die «ab»-Menge: Medusa legt einen Preis mit gleicher Menge auf die bestehende
+ * Zeile. Neu anlegen und alt löschen zugleich würde sie entfernen.
  */
 export function staffelAenderungen(soll: PreisInput[], ist: PreisRow[], variantId: string) {
   const istNachMenge = new Map(ist.map((p) => [Number(p.min_quantity ?? 1), p]))

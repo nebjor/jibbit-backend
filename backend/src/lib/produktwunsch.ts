@@ -1,12 +1,7 @@
 import type { EmailContent } from "./notify"
 import { escapeHtml } from "./email-format"
 
-/**
- * Produktwunsch aus dem Shop («Nicht gefunden, was du suchst?»).
- *
- * Alles, was hier hineinkommt, stammt von Besuchern und wird als Text
- * behandelt: im HTML escaped, im Klartext von Steuerzeichen befreit.
- */
+/** Alles hier stammt von Besuchern: im HTML escaped, im Klartext ohne Steuerzeichen. */
 
 export const PRODUKTWUNSCH_SUBJECT = "Produktwunsch aus dem Shop"
 export const PRODUKTWUNSCH_TEMPLATE = "produktwunsch"
@@ -17,7 +12,7 @@ export interface ProduktwunschInput {
   kontext: { kategorie?: string; suche?: string; url?: string }
 }
 
-/** Steuerzeichen raus (Zeilenumbruch bleibt im Wunsch erlaubt). */
+/** Zeilenumbruch bleibt im Wunsch erlaubt. */
 export function bereinige(value: string, mehrzeilig = false): string {
   const muster = mehrzeilig ? /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g
   return value.replace(muster, " ").trim()

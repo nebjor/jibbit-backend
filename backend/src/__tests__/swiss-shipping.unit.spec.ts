@@ -1,7 +1,6 @@
 /**
- * Tests für den Swiss Shipping Provider: ein Versandpreis, gratis ab der
- * Schwelle. Medusa liefert an calculatePrice KEIN `item_total` — der
- * Warenwert wird aus `context.items` aufsummiert.
+ * Medusa liefert an calculatePrice kein `item_total`; der Warenwert wird aus `context.items`
+ * summiert.
  */
 
 import SwissShippingProviderService from "../modules/swiss-shipping/service"

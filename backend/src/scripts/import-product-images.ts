@@ -1,73 +1,12 @@
 /**
- * Produktbilder hochladen und den Produkten zuordnen.
- *
- * PROBELAUF IST DER NORMALFALL — ohne das Wort `schreiben` wird nichts
- * hochgeladen und nichts geschrieben (Hintergrund: script-args.ts):
- *
- *   docker compose cp ./backend/media medusa:/app/media
- *   docker compose exec medusa npx medusa exec \
- *     ./src/scripts/import-product-images.js \
- *     /app/media/product-images.json
- *
- * Hochladen — `schreiben` als ERSTES Argument gleich nach dem Script-Pfad:
- *
- *   docker compose exec medusa npx medusa exec \
- *     ./src/scripts/import-product-images.js schreiben \
- *     /app/media/product-images.json
- *
- * Argumente OHNE Bindestrich-Präfix — `medusa exec` lehnt unbekannte Optionen
- * ab, siehe script-args.ts. Unbekannte oder vertippte Argumente brechen den
- * Lauf ab, bevor etwas gelesen oder geschrieben wird.
- *
- * Optionen:
- *   schreiben      wirklich hochladen und schreiben. Ohne dieses Wort:
- *                  Probelauf.
- *   dry-run        ausdrücklicher Probelauf — ohne Wirkung, bleibt erlaubt
- *   dir=<pfad>     Ordner mit den aufbereiteten Varianten.
- *                  Default: <ordner der json>/produktbilder
- *   allow-internal-url
- *                  Bild-URLs auf localhost o.ä. zulassen, obwohl
- *                  NODE_ENV=production ist. Nur für Test- und Vorschauboxen
- *                  ohne eigene API-Domain — im echten Betrieb bedeutet eine
- *                  solche URL, dass die Bilder im Medusa-Admin und in jedem
- *                  Produktdaten-Feed tot sind. Die Storefront selbst kommt
- *                  auch damit zurecht, weil sie nur den Pfad hinter /static/
- *                  auswertet (siehe jibbit-frontend/lib/media.ts).
- *
- * ─── Woher die Dateien kommen ──────────────────────────────────────────
- * NICHT aus dem kDrive und nicht in Originalgrösse. Die Vorlagen laufen einmal
- * durch scripts/prepare-product-images.mjs; das Ergebnis liegt unter
- * backend/media/produktbilder im Repository. Der Laufzeitcontainer enthält
- * dieses Verzeichnis NICHT — `medusa build` kopiert aus src/ ausschliesslich
- * kompilierte .js-Dateien, sonst nichts. Deshalb der `docker compose cp`
- * oben; genauso wie beim Katalogimport mit odoo-export.
- *
- * ─── Welche Variante wohin ─────────────────────────────────────────────
- * In `images` und `thumbnail` steht die WebP-Fassung — das ist das Bild, das
- * die Storefront ausliefert. Die JPEG/PNG-Rückfallebene wird ebenfalls
- * hochgeladen und ihre URL in `metadata.image_sources` vermerkt, damit sie für
- * alles greifbar bleibt, was kein WebP verdaut (Produktdaten-Feeds etwa) und
- * nicht als verwaister Blob im Dateispeicher endet.
- *
- * ─── Idempotenz ────────────────────────────────────────────────────────
- * Der zweite Lauf legt nichts doppelt an. Der Schlüssel dafür ist
- * `product.metadata.image_sources` — eine Abbildung
- *
- *   { "elements-kss-front.jpg": { image: "…/17…-elements-kss-front.webp",
- *                                 fallback: "…/17…-elements-kss-front.jpg" } }
- *
- * also QUELLDATEINAME -> hochgeladene URLs. Warum nicht einfach "hat schon
- * Bilder, überspringen"? Zwei Gründe:
- *
- *   1. Wächst die Zuordnung um ein weiteres Foto für ein Produkt, das bereits
- *      eines hat, muss der Lauf genau dieses eine ergänzen.
- *   2. Über die gespeicherte URL allein liesse sich nicht deduplizieren: der
- *      local-Provider stellt jedem Schlüssel `Date.now()` voran, dieselbe
- *      Quelldatei ergibt beim zweiten Upload also einen anderen Dateinamen.
- *
- * `thumbnail` wird ausdrücklich auf das ERSTE Bild der Zuordnung gesetzt und
- * nicht aus `images[0]` abgeleitet — die Reihenfolge der Bilderliste ist nach
- * einem Update nicht garantiert.
+ * Lädt Produktbilder hoch und ordnet sie zu. Ablauf und Optionen: docs/produktbilder.md
+ *   npx medusa exec ./src/scripts/import-product-images.js schreiben /app/media/product-images.json
+ * Ohne `schreiben` ein Probelauf, siehe script-args.ts. `dir=<pfad>` zeigt auf die aufbereiteten
+ * Dateien, Vorgabe <ordner der json>/produktbilder.
+ * In `images` und `thumbnail` steht die WebP-Fassung. Die JPEG/PNG-Fassung steht nur in
+ * `metadata.image_sources`, für Abnehmer ohne WebP.
+ * `metadata.image_sources` (Quelldateiname → URLs) macht den Lauf wiederholbar. Die URL allein
+ * taugt dazu nicht: Der local-Provider stellt jedem Schlüssel `Date.now()` voran.
  */
 
 import { readFileSync, existsSync } from "node:fs"
@@ -83,7 +22,7 @@ import {
 import { applyHint, parseScriptArgs, resolveRunMode } from "./script-args"
 import { LOOPBACK_HOSTS, publicUrl } from "../lib/public-urls"
 
-/** Welche Varianten prepare-product-images.mjs erzeugt, in Reihenfolge der Suche. */
+/** In der Reihenfolge der Suche. */
 const FALLBACK_EXTENSIONS = [".jpg", ".png"]
 
 const MIME_TYPES: Record<string, string> = {
@@ -93,14 +32,13 @@ const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
 }
 
-/** Ein Eintrag aus product-images.json. */
 type ImageMapping = {
   produkte: { product: string; bilder: string[] }[]
   nicht_zugeordnet?: { datei: string; grund: string }[]
   ohne_bild?: string[]
 }
 
-/** Was in product.metadata.image_sources landet. */
+/** Inhalt von product.metadata.image_sources. */
 type UploadedSource = { image: string; fallback?: string }
 type ImageSources = Record<string, UploadedSource>
 
@@ -113,19 +51,9 @@ type ProductRow = {
 }
 
 /**
- * Die URL, unter der die Bilder später abrufbar sein werden — und die
- * einzige Angabe in diesem Lauf, die sich HINTERHER NICHT MEHR KORRIGIEREN
- * LÄSST.
- *
- * Medusa schreibt beim Upload eine absolute URL in die Datenbank, gebildet aus
- * `backend_url` des file-Moduls (siehe medusa-config.ts, gespeist aus
- * MEDUSA_BACKEND_URL). Ist der Wert falsch, sind alle Bilder tot und müssen
- * neu hochgeladen werden — kein Update-Script repariert das, weil die alten
- * Dateien unter alten Schlüsseln im Dateispeicher liegen bleiben.
- *
- * Deshalb hier eine harte Prüfung statt eines Satzes in der Anleitung: ohne
- * MEDUSA_BACKEND_URL gilt die lokale Entwicklungsinstanz (localhost:9000), und
- * die greift ausserhalb von Produktion still.
+ * Medusa schreibt beim Upload eine absolute URL in die Datenbank, gebildet aus MEDUSA_BACKEND_URL.
+ * Ist der Wert falsch, sind alle Bilder tot und müssen neu hochgeladen werden. Ohne den Wert gälte
+ * still localhost:9000.
  */
 function checkBackendUrl(allowInternal: boolean): { base: string; error?: string } {
   const raw = process.env.MEDUSA_BACKEND_URL
@@ -171,7 +99,7 @@ function checkBackendUrl(allowInternal: boolean): { base: string; error?: string
   return { base }
 }
 
-/** Bereits vermerkte Uploads, defensiv gelesen — metadata ist freies JSON. */
+/** metadata ist freies JSON, darum defensiv gelesen. */
 function readImageSources(metadata: Record<string, unknown> | null): ImageSources {
   const raw = metadata?.image_sources
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -199,7 +127,6 @@ export default async function importProductImages({ container, args }: ExecArgs)
 
   const opts = parseScriptArgs(args)
 
-  // Modus und Argumente ZUERST — ohne `schreiben` bleibt alles ein Probelauf.
   const mode = resolveRunMode(
     opts,
     { values: ["dir"], flags: ["allow-internal-url"], file: ".json" },
@@ -220,8 +147,7 @@ export default async function importProductImages({ container, args }: ExecArgs)
     opts.value("dir") ?? join(dirname(resolve(mappingFile)), "produktbilder")
   )
 
-  // VOR allem anderen: eine falsche Backend-URL ist hinterher nicht mehr
-  // reparierbar. Lieber hier abbrechen als 30 Dateien mit toten URLs anlegen.
+  // Zuerst: Eine falsche Backend-URL ist hinterher nicht mehr reparierbar.
   const backendUrl = checkBackendUrl(opts.flag("allow-internal-url"))
   if (backendUrl.error) {
     logger.error(backendUrl.error)
@@ -250,7 +176,6 @@ export default async function importProductImages({ container, args }: ExecArgs)
     return
   }
 
-  // ─── Produkte laden und über den Titel zuordnen ───────────────
   const { data: products } = await query.graph({
     entity: "product",
     fields: ["id", "title", "thumbnail", "metadata", "images.*"],
@@ -264,12 +189,10 @@ export default async function importProductImages({ container, args }: ExecArgs)
   const notFound: string[] = []
   const missingFiles: string[] = []
   const unchanged: string[] = []
-  /** Was tatsächlich geschrieben werden soll. */
   const planned: {
     product: ProductRow
-    /** Quelldateien in der Reihenfolge der Zuordnung. */
     sources: string[]
-    /** Quelldateien, für die noch nichts hochgeladen wurde. */
+    /** Noch nicht hochgeladen. */
     toUpload: string[]
   }[] = []
 
@@ -289,8 +212,7 @@ export default async function importProductImages({ container, args }: ExecArgs)
       const primary = join(imageDir, `${stem}.webp`)
 
       if (!known[file] && !existsSync(primary)) {
-        // Fehlende Vorlage ist ein Fehler des Aufbereitungsschritts, kein
-        // Grund, den Rest des Laufs abzubrechen.
+        // Kein Grund, den Rest des Laufs abzubrechen.
         missingFiles.push(`${entry.product}: ${stem}.webp`)
         continue
       }
@@ -305,9 +227,7 @@ export default async function importProductImages({ container, args }: ExecArgs)
       continue
     }
 
-    // Nichts zu tun, wenn alle Bilder schon hochgeladen sind UND Bilderliste
-    // sowie Vorschaubild bereits genau so am Produkt hängen. Ohne diese
-    // Prüfung würde jeder Lauf die Bildzeilen löschen und neu anlegen.
+    // Ohne diese Prüfung würde jeder Lauf die Bildzeilen löschen und neu anlegen.
     const desiredUrls = sources.map((s) => known[s]?.image)
     const currentUrls = (product.images ?? []).map((i) => i.url)
     const alreadyCorrect =
@@ -324,7 +244,6 @@ export default async function importProductImages({ container, args }: ExecArgs)
     planned.push({ product, sources, toUpload })
   }
 
-  // ─── Bericht vor dem Schreiben ────────────────────────────────
   if (notFound.length) {
     logger.warn(
       `${notFound.length} Produkte aus der Zuordnung gibt es im Shop nicht ` +
@@ -372,7 +291,6 @@ export default async function importProductImages({ container, args }: ExecArgs)
     return
   }
 
-  // ─── Hochladen und zuordnen ───────────────────────────────────
   let uploadedCount = 0
 
   for (const { product, sources, toUpload } of planned) {
@@ -424,9 +342,7 @@ export default async function importProductImages({ container, args }: ExecArgs)
             id: product.id,
             thumbnail: urls[0],
             images: urls.map((url) => ({ url })),
-            // Bestehende Metadaten mitnehmen: `metadata` wird als Ganzes
-            // ersetzt, nicht zusammengeführt. Ohne das Spread wäre etwa ein
-            // im Admin gepflegtes `brand` nach diesem Lauf weg.
+            // `metadata` wird als Ganzes ersetzt, nicht zusammengeführt.
             metadata: { ...(product.metadata ?? {}), image_sources: known },
           },
         ],

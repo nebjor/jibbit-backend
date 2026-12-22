@@ -1,12 +1,7 @@
 /**
- * Widget «Gefahrenzone: Bestellung endgültig löschen» am Ende der
- * Bestelldetailseite.
- *
- * Medusas «Stornieren» verweigert Bestellungen mit versandter Lieferung. Dieses
- * Widget ruft POST /admin/orders/:id/loeschen auf (Regeln und Gründe:
- * src/lib/bestellung-loeschen.ts, docs/bestellungen-loeschen.md). Der Dialog
- * zeigt zuerst, was geschehen würde (Vorschau vom Server, nicht im Browser
- * nachgerechnet), und verlangt zur Sicherheit die Bestellnummer.
+ * Medusas «Stornieren» verweigert Bestellungen mit versandter Lieferung. Regeln:
+ * src/lib/bestellung-loeschen.ts, docs/bestellungen-loeschen.md
+ * Die Vorschau rechnet der Server, nicht der Browser.
  */
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { DetailWidgetProps, HttpTypes } from "@medusajs/framework/types"
@@ -102,7 +97,7 @@ const LoeschenDialog = ({ order }: { order: HttpTypes.AdminOrder }) => {
     queryFn: () => sende({ ...eingabe, bestaetigung: String(order.display_id), vorschau: true }),
     enabled: offen,
     retry: false,
-    // Immer frisch: der Zustand der Bestellung kann sich geändert haben.
+    // Der Zustand der Bestellung kann sich geändert haben.
     gcTime: 0,
   })
 

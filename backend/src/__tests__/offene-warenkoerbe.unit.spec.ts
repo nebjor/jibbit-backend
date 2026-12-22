@@ -1,7 +1,3 @@
-/**
- * Offene Warenkörbe: Filter-Parsing, Formatierung und die GET-Route
- * (mit gefälschtem Container, ohne Datenbank).
- */
 import { GET } from "../api/admin/offene-warenkoerbe/route"
 import {
   formatiereWarenkorb,
@@ -117,12 +113,7 @@ describe("GET /admin/offene-warenkoerbe", () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Echte Form aus query.graph (Medusa v2): total/subtotal/unit_price/quantity
-// sind BigNumber-INSTANZEN (Getter numeric, raw.value, valueOf), kein `value`.
-// Der Betrag war deshalb überall CHF 0.00. Live nicht prüfbar (Browser-
-// Verbindung fehlte), Form aus dem Dashboard-Fix (PR #71) übernommen.
-// ---------------------------------------------------------------------------
+// Echte Form aus query.graph: Beträge sind BigNumber-Instanzen ohne Feld `value`.
 import { BigNumber } from "@medusajs/framework/utils"
 
 describe("BigNumber-Beträge", () => {

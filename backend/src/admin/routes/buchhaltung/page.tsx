@@ -1,12 +1,6 @@
 /**
- * Admin-Seite «Buchhaltung» — zwei Berichte für Steuerberater/Steueramt:
- *  - Lagerbestand per Stichtag (bewertet zum Einstandspreis, Schnappschüsse)
- *  - Umsatz pro Jahr (bezahlte Bestellungen, Monatstabelle, CSV-Exporte)
- * Daten: GET /admin/buchhaltung/* (rein lesend, ausser dem Speichern eines
- * Schnappschusses). Rechenweg und Grenzen: docs/buchhaltung.md.
- *
- * CSV-Downloads sind einfache Links auf dieselben API-Routen (Session-Cookie,
- * gleiche Herkunft); der Server setzt Content-Disposition.
+ * Rechenweg und Grenzen: docs/buchhaltung.md. CSV-Downloads sind einfache Links auf die API-Routen,
+ * weil das Session-Cookie gleiche Herkunft hat.
  */
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { Book } from "@medusajs/icons"
@@ -17,8 +11,6 @@ import { useState } from "react"
 import type { LagerAntwort, UmsatzMonat } from "../../../lib/buchhaltung"
 import type { SnapshotMeta } from "../../../lib/buchhaltung-snapshots"
 import { sdk } from "../../lib/sdk"
-
-// ------------------------------------------------------------ Formatierung
 
 const chf = new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" })
 const zahl = new Intl.NumberFormat("de-CH", { maximumFractionDigits: 2 })
@@ -36,8 +28,6 @@ function monatName(schluessel: string) {
 function zeitText(iso: string) {
   return new Date(iso).toLocaleString("de-CH", { dateStyle: "medium", timeStyle: "short" })
 }
-
-// ---------------------------------------------------------------- Bausteine
 
 const eingabeKlasse =
   "bg-ui-bg-field text-ui-fg-base border-ui-border-base shadow-borders-base h-8 rounded-md border px-2 text-sm"
@@ -85,8 +75,6 @@ function Kachel(props: { titel: string; wert: string; zusatz?: string }) {
 function fehlerText(error: unknown, vorne: string) {
   return `${vorne}${error instanceof Error && error.message ? `: ${error.message}` : "."}`
 }
-
-// ------------------------------------------------------------- Lagerbestand
 
 type LagerDaten = LagerAntwort & { abgeschnitten: boolean }
 
@@ -317,8 +305,6 @@ function LagerbestandTeil() {
   )
 }
 
-// ------------------------------------------------------------------- Umsatz
-
 type UmsatzDaten = {
   jahr: number
   monate: UmsatzMonat[]
@@ -455,8 +441,6 @@ function UmsatzTeil() {
     </Container>
   )
 }
-
-// ------------------------------------------------------------------- Seite
 
 const BuchhaltungSeite = () => (
   <div className="flex flex-col gap-y-3">

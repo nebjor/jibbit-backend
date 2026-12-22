@@ -1,31 +1,8 @@
 /**
- * Webhook-Verhalten des OFFIZIELLEN zahls.ch-Plugins (@zahls/medusa-plugin)
- * auf Medusa 2.13.6 — Signaturprüfung und Status→Aktion-Mapping, geprüft
- * gegen den echten kompilierten Provider-Service aus node_modules.
- *
- * ─── Was hier festgenagelt wird ────────────────────────────────────────────
- *
- * 1. Signatur: HMAC-SHA256 über den ROHEN Body, hex, im Header
- *    X-Webhook-Signature; Vergleich timing-sicher. Falsche oder fehlende
- *    Signatur → Wurf (kein stilles Durchwinken).
- *
- * 2. Mapping: `confirmed` → "captured" (PaymentActions.SUCCESSFUL). Das war
- *    ANDERS beim früheren Eigenbau-Modul, das confirmed bewusst auf
- *    "authorized" abbildete. Beim Plugin ist "captured" trotzdem sicher:
- *    Medusas processPaymentWorkflow ruft dann capturePaymentWorkflow, und
- *    dessen provider-seitiges capturePayment ist beim Plugin für einen
- *    bereits bestätigten Gateway ein No-Op (Status "confirmed" → Daten
- *    zurück, kein zweiter API-Aufruf). Doppelbelastung ist zusätzlich durch
- *    payment.captured_at im Payment-Modul ausgeschlossen (2.13.6,
- *    capturePayment_: bereits captured → return ohne neue Capture).
- *
- * 3. Bekannte 2.13.6-Lücke, hier DOKUMENTIERT statt wegtestet: für
- *    `waiting` liefert das Plugin PaymentActions.PENDING_AUTHORIZATION —
- *    diese Konstante existiert erst in neueren Medusa-Versionen, auf 2.13.6
- *    ist sie undefined. Der Webhook-Subscriber überspringt undefined nicht
- *    und stösst processPaymentWorkflow an, wo keine Aktion greift; es
- *    entsteht kein falscher Zustand, aber Log-Rauschen. Der Test hält den
- *    Ist-Zustand fest, damit ein Medusa-Upgrade die Änderung sichtbar macht.
+ * Prüft den echten kompilierten Provider aus node_modules, damit ein Update von Plugin oder Medusa
+ * hier auffällt.
+ * `confirmed` → "captured" ist sicher: Das Plugin macht bei einem bestätigten Gateway keine zweite
+ * Erfassung, und Medusa überspringt bereits erfasste Zahlungen.
  */
 
 import { createHmac } from "node:crypto"
@@ -44,7 +21,7 @@ const utils = require(join(providerPath, "utils.js")) as {
   mapZahlsStatusToPaymentSessionStatus: (status: string) => string
 }
 
-/** Nur ein Testwert — kein echtes Secret. */
+/** Nur ein Testwert, kein echtes Secret. */
 const TEST_SECRET = "unit-test-webhook-secret"
 
 const silentLogger = {
@@ -113,7 +90,7 @@ describe("zahls-Plugin: Webhook-Signaturprüfung", () => {
     const service = makeService()
     const genuine = makeWebhookPayload("confirmed", 375)
     const forged = makeWebhookPayload("confirmed", 1)
-    // Signatur der 375er-Nachricht an den 1-Rappen-Body geheftet:
+    // Signatur der 375er-Nachricht am 1-Rappen-Body.
     forged.headers["x-webhook-signature"] =
       genuine.headers["x-webhook-signature"]
     await expect(service.getWebhookActionAndData(forged)).rejects.toThrow(
@@ -128,9 +105,7 @@ describe("zahls-Plugin: Webhook-Betrag kommt als Dezimalbetrag bei Medusa an", (
     const result = await service.getWebhookActionAndData(
       makeWebhookPayload("confirmed", 375)
     )
-    // Medusas processPaymentWorkflow reicht diesen Betrag an
-    // capturePaymentWorkflow weiter — stünden hier 375 statt 3.75, würde
-    // das Hundertfache als Capture verbucht.
+    // Bei 375 statt 3.75 würde das Hundertfache als Zahlung verbucht.
     expect(result.data.amount.numeric).toBe(3.75)
   })
 })
@@ -152,7 +127,7 @@ describe("zahls-Plugin: Status → Medusa-Webhook-Aktion (Medusa 2.22.2)", () =>
     expect(utils.mapZahlsStatusToWebhookAction("declined")).toBe("failed")
   })
 
-  it("waiting → 'pending_authorization' (Lücke aus 2.13.6 seit 2.14+ geschlossen)", () => {
+  it("waiting → 'pending_authorization'", () => {
     expect(utils.mapZahlsStatusToWebhookAction("waiting")).toBe("pending_authorization")
   })
 
@@ -163,18 +138,15 @@ describe("zahls-Plugin: Status → Medusa-Webhook-Aktion (Medusa 2.22.2)", () =>
   })
 })
 
-describe("zahls-Plugin: Status → PaymentSessionStatus (auf 2.13.6)", () => {
+describe("zahls-Plugin: Status → PaymentSessionStatus", () => {
   it("confirmed → 'captured', authorized → 'authorized'", () => {
     expect(utils.mapZahlsStatusToPaymentSessionStatus("confirmed")).toBe("captured")
     expect(utils.mapZahlsStatusToPaymentSessionStatus("authorized")).toBe("authorized")
   })
 
-  it("waiting → 'pending' — authorizePayment kann damit auf 2.13.6 nie fälschlich autorisieren", () => {
-    // Der Service mappt PENDING beim Autorisieren zwar weiter auf das (in
-    // 2.13.6 nicht existente) PENDING_AUTHORIZATION → undefined, aber
-    // authorizePaymentSession akzeptiert ausschliesslich 'authorized' oder
-    // 'captured' — alles andere (auch undefined) führt zum Abbruch der
-    // Autorisierung. Ein unbezahlter Gateway kann so nie zur Bestellung werden.
+  it("waiting → 'pending' — authorizePayment kann damit nie fälschlich autorisieren", () => {
+    // authorizePaymentSession nimmt nur 'authorized' oder 'captured' an: Ein unbezahlter Gateway
+    // wird nie zur Bestellung.
     expect(utils.mapZahlsStatusToPaymentSessionStatus("waiting")).toBe("pending")
   })
 })

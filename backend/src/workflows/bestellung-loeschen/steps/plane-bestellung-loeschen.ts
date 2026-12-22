@@ -6,7 +6,7 @@ import { ladeBestellLage } from "../../../lib/bestellung-loeschen-daten"
 
 export type LoescheBestellungInput = LoeschOptionen & { order_id: string }
 
-/** Liest die Bestellung und legt fest, was geschieht. Wirft vor jeder Änderung. */
+/** Wirft vor jeder Änderung. */
 export const planeBestellungLoeschenStep = createStep(
   "plane-bestellung-loeschen",
   async (input: LoescheBestellungInput, { container }) => {

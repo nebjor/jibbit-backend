@@ -8,25 +8,13 @@
   ],
   "_abgerufen_am": "2026-09-20",
   "_quelle": {
-    "shop": "https://shop.hemagnova.ch",
-    "bestellungen_gelesen": [
-      {
-        "bestellnummer": "90030067307",
-        "datum": "2025-12-11",
-        "url": "https://shop.hemagnova.ch/de/sales/order/view/order_id/59842/",
-        "positionen": 4
-      }
-    ],
-    "anzahl_bestellungen_im_konto": 1,
-    "bestellansicht_oder_rechnung_mit_ean": false,
-    "bemerkung": "Bestellhistorie (limit=50) zeigt genau eine Bestellung. Bestellansicht und Rechnungsansicht (#90040065680) listen nur Name, Art.-Nr., Preis, Menge — keine EAN. PDF-Druckansichten wurden nicht geöffnet."
+    "shop": "https://shop.hemagnova.ch"
   },
   "produkte": [
     {
       "lieferant_produktname": "Gizeh Black DW Extra Fine 20x100 Blatt",
       "artikelnummer": "RB7321",
       "url": "https://shop.hemagnova.ch/de/gizeh-black-dw-extra-fine-20x100-blatt.html",
-      "bestellt": { "menge": 10, "preis_chf_exkl_mwst": 16.5 },
       "gtin": "4002604291101",
       "gtin_type": "GTIN-13",
       "check_digit_valid": true,
@@ -50,7 +38,6 @@
       "lieferant_produktname": "OCB Bio Slim Organic Hemp Rolls (24)",
       "artikelnummer": "RB7433",
       "url": "https://shop.hemagnova.ch/de/ocb-bio-slim-organic-hemp-rolls-24.html",
-      "bestellt": { "menge": 10, "preis_chf_exkl_mwst": 20.9 },
       "gtin": "3057067323242",
       "gtin_type": "GTIN-13",
       "check_digit_valid": true,
@@ -74,7 +61,6 @@
       "lieferant_produktname": "OCB Slim Filter Bio (10x120 Tips)",
       "artikelnummer": "RB2223",
       "url": "https://shop.hemagnova.ch/de/ocb-slim-filter-bio-10x120-tips.html",
-      "bestellt": { "menge": 5, "preis_chf_exkl_mwst": 9.55 },
       "gtin": "3057068104109",
       "gtin_type": "GTIN-13",
       "check_digit_valid": true,
@@ -98,7 +84,6 @@
       "lieferant_produktname": "Parisienne Authentique 6x25 gr. Beutel",
       "artikelnummer": "RB8294",
       "url": "https://shop.hemagnova.ch/de/parisienne-authentique-6x25-gr-beutel.html",
-      "bestellt": { "menge": 1, "preis_chf_exkl_mwst": 38.0 },
       "gtin": "7612800211185",
       "gtin_type": "GTIN-13",
       "check_digit_valid": true,

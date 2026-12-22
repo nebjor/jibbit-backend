@@ -1,13 +1,4 @@
-/**
- * product-thumbnail — leere Vorschaubilder aus der Galerie füllen.
- *
- * updateProductsWorkflow ist gemockt: die Tests prüfen, WAS geschrieben würde,
- * ohne Datenbank. Die drei Zusicherungen, an denen alles hängt:
- *
- *   1. leeres Thumbnail + Bilder  -> erstes Bild wird eingesetzt
- *   2. gesetztes Thumbnail        -> bleibt unangetastet
- *   3. keine Bilder               -> nichts passiert
- */
+/** updateProductsWorkflow ist gemockt: Geprüft wird, was geschrieben würde. */
 
 const runMock = jest.fn(async () => ({ result: [] as any[] }))
 
@@ -25,8 +16,6 @@ import {
   ProductThumbnailRow,
 } from "../lib/product-thumbnail"
 
-// ─── Bausteine ──────────────────────────────────────────────────
-
 const img = (url: string, rank?: number) => ({ url, rank })
 
 const product = (
@@ -35,7 +24,7 @@ const product = (
   images: { url?: string | null; rank?: number | null }[]
 ): ProductThumbnailRow => ({ id, thumbnail, images })
 
-/** Container-Attrappe: query.graph liefert die übergebenen Produkte. */
+/** query.graph liefert die übergebenen Produkte. */
 const containerWith = (products: ProductThumbnailRow[]) => {
   const graph = jest.fn(async () => ({ data: products }))
   return {
@@ -47,8 +36,6 @@ const containerWith = (products: ProductThumbnailRow[]) => {
 afterEach(() => {
   jest.clearAllMocks()
 })
-
-// ─── hasThumbnail ───────────────────────────────────────────────
 
 describe("hasThumbnail", () => {
   it("null, undefined und Leerstring gelten als leer", () => {
@@ -63,12 +50,9 @@ describe("hasThumbnail", () => {
   })
 })
 
-// ─── firstImageUrl ──────────────────────────────────────────────
-
 describe("firstImageUrl", () => {
   it("nimmt das Bild mit dem kleinsten rank, nicht das erste der Liste", () => {
-    // Die Zeilenreihenfolge aus der Datenbank ist nach einem Update nicht
-    // garantiert — massgeblich ist rank (die Sortierung im Admin).
+    // Massgeblich ist rank, die Reihenfolge der Zeilen ist nicht garantiert.
     const row = product("p1", null, [
       img("https://x/second.webp", 1),
       img("https://x/first.webp", 0),
@@ -91,8 +75,6 @@ describe("firstImageUrl", () => {
   })
 })
 
-// ─── planThumbnailBackfill ──────────────────────────────────────
-
 describe("planThumbnailBackfill", () => {
   it("füllt ein leeres Thumbnail mit dem ersten Bild", () => {
     const plan = planThumbnailBackfill([
@@ -109,8 +91,7 @@ describe("planThumbnailBackfill", () => {
   })
 
   it("lässt ein gesetztes Thumbnail unangetastet", () => {
-    // Der Betreiber hat absichtlich das dritte Bild gewählt — das bleibt so,
-    // auch wenn es nicht das erste der Galerie ist.
+    // Absichtlich das dritte Bild gewählt: Das bleibt so.
     const plan = planThumbnailBackfill([
       product("p1", "https://x/drittes-bild.webp", [
         img("https://x/a.webp", 0),
@@ -136,8 +117,6 @@ describe("planThumbnailBackfill", () => {
   })
 })
 
-// ─── backfillProductThumbnails ──────────────────────────────────
-
 describe("backfillProductThumbnails", () => {
   it("schreibt fehlende Thumbnails über updateProductsWorkflow — und NUR thumbnail", async () => {
     const { container } = containerWith([
@@ -150,8 +129,7 @@ describe("backfillProductThumbnails", () => {
     expect(filled).toBe(1)
     expect(updateProductsWorkflow).toHaveBeenCalledTimes(1)
     expect(runMock).toHaveBeenCalledWith({
-      // Kein `images` im Update: sonst würde der Lauf Bildzeilen löschen,
-      // neu anlegen oder umsortieren.
+      // Kein `images` im Update: Sonst würden Bildzeilen gelöscht und neu angelegt.
       input: { products: [{ id: "p1", thumbnail: "https://x/a.webp" }] },
     })
   })

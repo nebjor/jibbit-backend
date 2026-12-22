@@ -1,9 +1,7 @@
 /**
- * GET /admin/buchhaltung/lagerbestand/snapshots
- *   → Liste der gespeicherten Stichtags-Schnappschüsse (neueste zuerst).
- * GET /admin/buchhaltung/lagerbestand/snapshots?id=bestand-JJJJ-MM-TT-HHMMSS&format=csv
- *   → ein Schnappschuss als CSV-Download.
- * Rein lesend. Die ID wird streng geprüft (kein Zugriff ausserhalb des Verzeichnisses).
+ * GET /admin/buchhaltung/lagerbestand/snapshots[?id=bestand-JJJJ-MM-TT-HHMMSS&format=csv]
+ * Ohne id die Liste, mit id ein Schnappschuss als CSV. Die ID wird streng geprüft (kein Zugriff
+ * ausserhalb des Verzeichnisses).
  */
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 

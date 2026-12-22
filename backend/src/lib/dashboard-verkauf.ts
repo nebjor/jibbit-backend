@@ -1,17 +1,8 @@
 /**
- * Verkaufs-Dashboard (Admin-Seite «Verkauf») — reine Funktionen ohne
- * Datenbankzugriff, damit sich die Auswertung ohne Medusa-Instanz testen lässt.
- *
- * Definition «bezahlt» (nur solche Bestellungen zählen):
- *  - Status der Bestellung ist nicht «canceled», UND
- *  - die Zahlung ist erfasst: Summe aller Captures (payments[].captures[])
- *    ist > 0, oder eine Payment-Collection hat den Status «captured»/«completed».
- * Beträge sind Endpreise in CHF (der Shop ist nicht MwSt-pflichtig).
- * «Umsatz brutto» = Summe von order.total der bezahlten Bestellungen;
- * Rückerstattungen (refunds) werden separat ausgewiesen, «Umsatz netto» =
- * brutto minus Rückerstattungen. Rückerstattungen werden dem Monat der
- * ursprünglichen Bestellung zugeordnet.
- * Monate und Tagesgrenzen gelten in der Zeitzone Europe/Zurich.
+ * «Bezahlt» heisst: nicht storniert, und Captures > 0 oder eine Payment-Collection mit Status
+ * «captured»/«completed».
+ * Beträge sind Endpreise in CHF (der Shop ist nicht MWST-pflichtig). Rückerstattungen zählen zum
+ * Monat der ursprünglichen Bestellung. Tages- und Monatsgrenzen gelten in Europe/Zurich.
  */
 
 export const ZEITZONE = "Europe/Zurich"
@@ -21,12 +12,8 @@ export const SEITENGROESSE = 100
 export const TOP_LIMIT = 10
 
 /**
- * Betragsformen, die vorkommen können:
- *  - number / numerischer String (z. B. nach JSON-Serialisierung der HTTP-API),
- *  - BigNumber-Instanz aus query.graph (Medusa v2): Getter `numeric`, `raw.value`,
- *    `valueOf()` — aber KEIN Feld `value`!,
- *  - rohes `{ value, precision }` (z. B. `raw_total`),
- *  - einfaches `{ numeric }`.
+ * Zahl oder Text (HTTP-API), BigNumber aus query.graph (Getter `numeric`, `raw.value`, aber kein
+ * Feld `value`) oder rohes `{ value, precision }`.
  */
 export type Betrag =
   | number
@@ -44,7 +31,6 @@ export function betrag(b: Betrag): number {
   if (typeof b === "number") return Number.isFinite(b) ? b : 0
   if (typeof b === "string") return Number(b) || 0
   if (typeof b === "object") {
-    // Reihenfolge: numeric (BigNumber-Getter), raw.value (exakt), value, valueOf().
     const kandidaten: unknown[] = [b.numeric, b.raw?.value, b.value]
     for (const k of kandidaten) {
       if (k === null || k === undefined) continue
@@ -57,12 +43,9 @@ export function betrag(b: Betrag): number {
   return 0
 }
 
-/** Rundet auf Rappen. */
 export function rappen(n: number): number {
   return Math.round(n * 100) / 100
 }
-
-// ---------------------------------------------------------------- Zeit
 
 const teileFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: ZEITZONE,
@@ -83,7 +66,7 @@ function zonenTeile(ms: number) {
   return t
 }
 
-/** Versatz Zürich − UTC in Millisekunden zum Zeitpunkt ms. */
+/** Versatz Zürich − UTC in Millisekunden. */
 function zonenVersatz(ms: number): number {
   const t = zonenTeile(ms)
   return (
@@ -92,7 +75,7 @@ function zonenVersatz(ms: number): number {
   )
 }
 
-/** Lokale Mitternacht (Zürich) des Kalendertags als UTC-Millisekunden. */
+/** Als UTC-Millisekunden. */
 export function zuerichMitternacht(jahr: number, monat: number, tag: number): number {
   const roh = Date.UTC(jahr, monat - 1, tag)
   let ms = roh - zonenVersatz(roh)
@@ -100,7 +83,6 @@ export function zuerichMitternacht(jahr: number, monat: number, tag: number): nu
   return ms
 }
 
-/** Monatsschlüssel «YYYY-MM» in Zürcher Zeit. */
 export function monatsSchluessel(ms: number): string {
   const t = zonenTeile(ms)
   return `${t.year}-${String(t.month).padStart(2, "0")}`
@@ -113,10 +95,7 @@ function naechsterMonat(schluessel: string): string {
 
 const NUR_DATUM = /^(\d{4})-(\d{2})-(\d{2})$/
 
-/**
- * Liest ein Datum (ISO). Reines Datum «YYYY-MM-DD» = Zürcher Mitternacht;
- * bei `ende` der Beginn des Folgetags (Grenze exklusiv, Tag inklusive).
- */
+/** Bei `ende` der Beginn des Folgetags (Grenze exklusiv, Tag inklusive). */
 export function parseGrenze(wert: string, ende: boolean): number | null {
   const m = NUR_DATUM.exec(wert)
   if (m) {
@@ -124,7 +103,7 @@ export function parseGrenze(wert: string, ende: boolean): number | null {
     const pruefung = new Date(Date.UTC(j, mo - 1, t))
     if (pruefung.getUTCMonth() !== mo - 1 || pruefung.getUTCDate() !== t) return null
     if (!ende) return zuerichMitternacht(j, mo, t)
-    // Folgetag über den UTC-Kalender bestimmen (kein Zeitzonenproblem).
+    // Über den UTC-Kalender, damit die Zeitumstellung keine Rolle spielt.
     const f = new Date(Date.UTC(j, mo - 1, t + 1))
     return zuerichMitternacht(f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate())
   }
@@ -136,11 +115,7 @@ export type Zeitraum = { von: number; bis: number }
 export type ZeitraumMitVorher = Zeitraum & { vorher: Zeitraum }
 export type ZeitraumFehler = { fehler: string }
 
-/**
- * Zeitraum aus von/bis (beide optional). Standard: die letzten 30 Tage bis
- * jetzt. Intervall [von, bis). Der Vorzeitraum hat dieselbe Länge und endet
- * bei `von`.
- */
+/** Vorgabe: die letzten 30 Tage. Intervall [von, bis); der Vorzeitraum hat dieselbe Länge. */
 export function bestimmeZeitraum(
   von: string | undefined,
   bis: string | undefined,
@@ -155,11 +130,8 @@ export function bestimmeZeitraum(
   return { von: v, bis: b, vorher: { von: v - laenge, bis: v } }
 }
 
-// ------------------------------------------------------------ Rohdaten
-
 type Person = { first_name?: string | null; last_name?: string | null }
 
-/** Rohdaten aus query.graph("order") — nur die Felder, die wir lesen. */
 export type RohBestellung = {
   id: string
   display_id?: number | null
@@ -189,15 +161,8 @@ export type RohBestellung = {
 }
 
 /**
- * Felder für query.graph — hier, damit Route und Auswertung zusammenpassen.
- *
- * WICHTIG: «version» und «items.*» müssen dabei sein. Ohne sie lieferte
- * query.graph nach dem Update auf Medusa 2.22 die Positionen ohne Menge (die
- * Menge liegt auf der versionierten Zeile order_item). Medusa rechnete jede
- * Position dann mit 0, order.total enthielt nur noch den Versand, und das
- * Dashboard zeigte pro Bestellung CHF 4.50 (beobachtet Dezember 2026).
- * Die Admin-Bestellliste (getOrdersListWorkflow) ergänzt genau diese beiden
- * Felder immer und rechnet korrekt.
+ * «version» und «items.*» müssen dabei sein: Ohne sie liefert query.graph die Positionen ohne
+ * Menge, und order.total enthält nur noch den Versand.
  */
 export const BESTELL_FELDER = [
   "id",
@@ -246,7 +211,6 @@ export function summeRueckerstattungen(b: RohBestellung): number {
   return s
 }
 
-/** «Bezahlt», siehe Kopfkommentar. */
 export function istBezahlt(b: RohBestellung): boolean {
   if (b.status === "canceled") return false
   if (summeCaptures(b) > 0) return true
@@ -255,18 +219,15 @@ export function istBezahlt(b: RohBestellung): boolean {
   )
 }
 
-// ----------------------------------------------------------- Auswertung
-
 export type Kennzahlen = {
   bestellungen: number
   umsatz_brutto: number
   rueckerstattungen: number
   umsatz_netto: number
-  /** Brutto-Umsatz geteilt durch Anzahl bezahlter Bestellungen. */
   durchschnitt_auftrag: number
   stueck_gesamt: number
   durchschnitt_stueck: number
-  /** Brutto-Umsatz ohne Versand. */
+  /** Ohne Versand. */
   warenwert: number
   versand: number
   gratis_versand_anzahl: number
@@ -326,13 +287,13 @@ export function berechneKennzahlen(bezahlt: RohBestellung[]): Kennzahlen {
   }
 }
 
-/** Veränderung in Prozent gegenüber dem Vorzeitraum; null, wenn dieser 0 war. */
+/** In Prozent; null, wenn der Vorzeitraum 0 war. */
 export function veraenderung(aktuell: number, vorher: number): number | null {
   if (!vorher) return null
   return Math.round(((aktuell - vorher) / vorher) * 1000) / 10
 }
 
-/** Monatsreihe für [von, bis) inklusive leerer Monate. */
+/** Inklusive leerer Monate. */
 export function monatsReihe(bezahlt: RohBestellung[], z: Zeitraum): Monat[] {
   const reihe = new Map<string, Monat>()
   const letzter = monatsSchluessel(z.bis - 1)
@@ -405,15 +366,11 @@ export type DashboardAntwort = {
   top_bestellungen: TopBestellung[]
   top_produkte_umsatz: TopProdukt[]
   top_produkte_menge: TopProdukt[]
-  /** true, wenn MAX_BESTELLUNGEN erreicht wurde — Zahlen dann unvollständig. */
+  /** true: MAX_BESTELLUNGEN erreicht, Zahlen unvollständig. */
   abgeschnitten: boolean
   geladen: number
 }
 
-/**
- * Wertet alle geladenen Bestellungen aus (Zeitraum + Vorzeitraum zusammen);
- * die Zuordnung erfolgt über created_at.
- */
 export function werteAus(
   bestellungen: RohBestellung[],
   z: ZeitraumMitVorher,

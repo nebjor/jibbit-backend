@@ -1,10 +1,6 @@
 /**
- * Lesen und Schreiben für «E-Mail-Adresse korrigieren». Die Regeln stehen in
- * `kunden-email.ts`; hier steht nur, was einen Container braucht.
- *
- * Die Schreibfunktionen geben zurück, was für das Zurückrollen nötig ist, und
- * haben je ein Gegenstück `…Zurueck`. Die Workflow-Steps sind dünne Hüllen
- * darum — so lässt sich das Zurückrollen ohne Workflow-Engine testen.
+ * Die Schreibfunktionen geben zurück, was das Zurückrollen braucht, und haben je ein Gegenstück
+ * `…Zurueck`. So lässt es sich ohne Workflow-Engine testen.
  */
 
 import type { MedusaContainer } from "@medusajs/framework/types"
@@ -39,10 +35,7 @@ type ProviderIdentityZeile = {
   auth_identity_id?: string | null
 }
 
-/**
- * Liest den Kunden und alles, woran die neue Adresse scheitern kann.
- * `neu` muss bereits normalisiert sein.
- */
+/** `neu` muss bereits normalisiert sein. */
 export async function ladeKundenEmailLage(
   container: MedusaContainer,
   customerId: string,
@@ -60,9 +53,7 @@ export async function ladeKundenEmailLage(
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `Kunde ${customerId} nicht gefunden.`)
   }
 
-  // Gross-/Kleinschreibung: der Unique-Index vergleicht genau, ältere
-  // Datensätze können aber gemischt geschrieben sein. `$ilike` findet sie,
-  // der Vergleich danach entscheidet.
+  // Der Unique-Index vergleicht genau, ältere Datensätze können aber gemischt geschrieben sein.
   const muster = neu ? ilikeMuster(neu) : null
   const gleicheAdresse = muster
     ? await customerService.listCustomers(
@@ -74,8 +65,7 @@ export async function ladeKundenEmailLage(
     .filter((k) => k.id !== kunde.id && normalisiereEmail(k.email) === neu)
     .map((k) => ({ id: k.id, has_account: Boolean(k.has_account) }))
 
-  // Die Anmeldung dieses Kunden: über die Verknüpfung gesucht, nicht über die
-  // Adresse — die Adresse ist ja gerade das, was falsch sein kann.
+  // Über die Verknüpfung gesucht: Die Adresse ist gerade das, was falsch sein kann.
   const authIdentities = await authService.listAuthIdentities(
     { app_metadata: { customer_id: kunde.id } },
     { relations: ["provider_identities"], take: 10 }
@@ -106,7 +96,7 @@ export async function ladeKundenEmailLage(
         { select: ["id", "app_metadata"], take: 1 }
       )
       const besitzer = (auth?.app_metadata as Record<string, unknown> | null)?.customer_id
-      // Dieselbe Person, zweite Zeile derselben Anmeldung: kein Konflikt.
+      // Zweite Zeile derselben Anmeldung: kein Konflikt.
       if (besitzer !== kunde.id) {
         fremdeIdentitaet = {
           auth_identity_id: fremd.auth_identity_id,
@@ -136,8 +126,6 @@ export async function ladeKundenEmailLage(
   }
 }
 
-// ─── Anmeldung ────────────────────────────────────────────────────────────
-
 export interface LoginAdresseInput {
   /** ID der `provider_identity`-Zeile. */
   id: string
@@ -149,11 +137,7 @@ export interface LoginAdresseVorher {
   entity_id: string
 }
 
-/**
- * Schreibt NUR `entity_id`. `provider_metadata` (der Passwort-Hash) und
- * `auth_identity.app_metadata` (die Verknüpfung zum Kunden) werden nicht
- * mitgegeben und bleiben, wie sie sind.
- */
+/** Schreibt nur `entity_id`; Passwort-Hash und Verknüpfung zum Kunden bleiben. */
 export async function setzeLoginAdresse(
   container: MedusaContainer,
   input: LoginAdresseInput
@@ -182,8 +166,6 @@ export async function setzeLoginAdresseZurueck(
     .resolve(Modules.AUTH)
     .updateProviderIdentities([{ id: vorher.id, entity_id: vorher.entity_id }])
 }
-
-// ─── Bestellungen ─────────────────────────────────────────────────────────
 
 export interface BestellEmailInput {
   ids: string[]

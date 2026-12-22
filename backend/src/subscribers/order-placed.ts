@@ -12,13 +12,10 @@ import {
 } from "../lib/order-notification"
 import { resolvePickup } from "../lib/pickup"
 
-/**
- * Bei jeder Bestellung: Bestätigung an die Kundin und Mail an den Betreiber.
- * Nichts davon darf die Bestellung scheitern lassen.
- */
+/** Nichts davon darf die Bestellung scheitern lassen. */
 
-// Die Menge steht in `items.detail`, und die Totale rechnet Medusa nur richtig,
-// wenn Positionen samt Steuerzeilen und Rabatten geladen sind.
+// Die Menge steht in `items.detail`, und die Totale rechnet Medusa nur richtig, wenn Positionen
+// samt Steuerzeilen und Rabatten geladen sind.
 const ORDER_FIELDS = [
   "id",
   "display_id",
@@ -31,8 +28,7 @@ const ORDER_FIELDS = [
   "items.adjustments.*",
   "shipping_methods.*",
   "shipping_address.*",
-  // Abholung im Laden: `metadata.pickup` bzw. `shipping_methods.data.pickup`,
-  // siehe ../lib/pickup.ts.
+  // Marker für die Abholung, siehe ../lib/pickup.ts.
   "metadata",
 ]
 
@@ -60,8 +56,6 @@ export default async function orderPlacedHandler({
     return
   }
 
-  // Abholung oder Versand entscheidet Anrede, Adressblock und den Hinweis an
-  // das Team. Scheitert die Nachfrage, gilt Versand — die Mail geht trotzdem.
   order.pickup = await resolvePickup(query, order, logger)
 
   const current = order

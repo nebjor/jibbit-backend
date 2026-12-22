@@ -3,22 +3,9 @@ import { OrderWorkflowEvents } from "@medusajs/framework/utils"
 import { sendShipmentMail } from "../lib/shipment-mail"
 
 /**
- * Abholbereit-Mail an die Kundin, sobald im Admin für eine Abholbestellung
- * ein Fulfillment angelegt wird («Artikel erfüllen» → «Erfüllung erstellen»).
- * Ein Klick genügt. «Als versendet markieren» gibt es bei Abholbestellungen
- * nicht (gesperrt, ../lib/abholung-schutz.ts); holt die Kundin ab, folgt
- * «Wurde abgeholt» (Widget `abholung`).
- *
- * `order.fulfillment_created` kommt aus Medusas
- * `createOrderFulfillmentWorkflow` mit `order_id`, `fulfillment_id` und
- * `no_notification` (Schalter «Benachrichtigung senden» im Admin, umgekehrt).
- *
- * Bestellungen mit Versand: hier keine Mail. Die Versandbestätigung kommt wie
- * bisher erst mit «Als versendet markieren» (./shipment-created.ts).
- *
- * Beide Subscriber senden unter `shipping-confirmation:<Fulfillment-ID>`; ein
- * `shipment.created` für dasselbe Fulfillment schickt darum keine zweite
- * Abholbereit-Mail. Nichts hier darf das Fulfillment im Admin scheitern lassen.
+ * Abholbereit-Mail, sobald für eine Abholbestellung ein Fulfillment angelegt wird. Bei Versand geht
+ * hier nichts raus, dort kommt die Mail erst mit «Als versendet markieren» (./shipment-created.ts).
+ * Ablauf: docs/abholung-im-laden.md
  */
 
 type OrderFulfillmentCreatedEvent = {

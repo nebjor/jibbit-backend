@@ -11,28 +11,9 @@ import {
 
 /**
  * GET /store/price-tiers?variant_id=…&variant_id=…&currency_code=chf
- *
- * Liefert die Mengenstaffeln einer oder mehrerer Varianten.
- *
- * Warum es diese Route braucht: /store/products liefert immer nur den Preis
- * für Menge 1 — der Helper in @medusajs/medusa/dist/api/store/products/helpers.js
- * setzt `quantity: 1` fest, und der Query-Validator kennt gar keinen
- * Mengenparameter. Für die Preistabelle auf der Produktseite brauchen wir aber
- * alle Stufen auf einmal, nicht eine Anfrage pro Stufe.
- *
- * Wie die Stufen entstehen: Die rohen Preiszeilen (`listPrices`) nennen nur
- * die KANDIDATEN-Mengen, an denen sich der Preis ändern kann — Standardpreise
- * UND Preislisten-Zeilen, denn die Preistabelle legt die
- * Staffeln in die Preisliste „Aktionspreise jibbit.ch", nicht in den
- * Basispreis. Den Betrag je Menge bestimmt dann `calculatePrices` — dieselbe
- * Auswertung, mit der Medusa auch den Warenkorb abrechnet. Sie kennt
- * Preislisten-Status, Start-/Enddatum und Kundengruppen-Regeln; da diese
- * Route ohne Kundenkontext anfragt, sehen Gäste eingeschränkte Listen
- * (z.B. künftige Händlerpreise) hier prinzipbedingt nicht. Details und
- * warum dabei nichts durchsickern kann: ./tiers.ts.
- *
- * Abgerechnet wird nach wie vor serverseitig im Warenkorb. Diese Route ist
- * reine Anzeige — sie darf nie Grundlage einer Preisberechnung im Client sein.
+ * /store/products liefert immer nur den Preis für Menge 1. Wie die Stufen entstehen und warum keine
+ * Händlerpreise durchsickern: ./tiers.ts
+ * Reine Anzeige, nie Grundlage einer Preisberechnung im Client.
  */
 
 const MAX_VARIANTS = 50
@@ -53,14 +34,10 @@ type CalculatedPriceSet = {
 }
 
 /**
- * Gast-Marker für Anfragen ohne region_id. Medusas Preisabfrage prüft
- * Preislisten-Regeln nur, wenn der Kontext nach Abzug von `quantity` und
- * `currency_code` noch Attribute enthält (hasComplexContext in
- * @medusajs/pricing, repositories/pricing.js) — sonst rutscht jede aktive
- * Liste durch, auch eine auf Kundengruppen eingeschränkte. Der Warenkorb
- * sendet immer eine region_id und ist deshalb nie betroffen; diese Route
- * erzwingt denselben Pfad, notfalls mit diesem Marker: "Gast, Mitglied
- * keiner Kundengruppe". Er erfüllt nie eine echte Gruppenregel.
+ * «Gast, Mitglied keiner Kundengruppe», für Anfragen ohne region_id. Medusa prüft die Regeln einer
+ * Preisliste nur, wenn der Kontext ausser `quantity` und `currency_code` weitere Attribute enthält
+ * (@medusajs/pricing, repositories/pricing.js); sonst rutschte auch eine auf Kundengruppen
+ * eingeschränkte Liste durch. Der Marker erfüllt nie eine echte Regel.
  */
 const GUEST_CONTEXT = { "customer.groups.id": ["__guest__"] }
 
@@ -109,7 +86,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
-  // Variante → Price Set. Derselbe Weg wie getVariantPricingLinkStep im Core.
+  // Variante → Price Set, wie getVariantPricingLinkStep im Core.
   const link = req.scope.resolve(ContainerRegistrationKeys.LINK) as {
     getLinkModule: (
       a: string,
@@ -147,10 +124,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const pricingService = req.scope.resolve(Modules.PRICING)
   const priceSetIds = [...priceSetToVariant.keys()]
 
-  // 1) Rohzeilen holen — NUR für die Mengen-Sprungstellen. Beträge werden
-  //    hieraus nie übernommen; auch Zeilen aus Entwurfs- oder eingeschränkten
-  //    Preislisten steuern höchstens eine Menge bei, zu der gleich der
-  //    tatsächlich gültige Gast-Preis erfragt wird (siehe tiers.ts).
+  // Nur für die Mengen, Beträge werden hieraus nie übernommen (siehe tiers.ts).
   const priceRows = (await pricingService.listPrices(
     {
       price_set_id: priceSetIds,
@@ -162,9 +136,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     }
   )) as unknown as PriceRow[]
 
-  // Listen, deren Regeln dieser anonyme Request prinzipiell nicht erfüllen
-  // kann (z.B. Kundengruppen-Händlerpreise): deren Zeilen liefern weder
-  // Sprungstellen noch dürfen sie je als Gewinner durchgereicht werden.
+  // Listen, deren Regeln dieser anonyme Request nicht erfüllen kann: weder Mengen daraus noch
+  // Preise.
   const priceListIds = [
     ...new Set(
       priceRows
@@ -194,12 +167,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     )
   )
 
-  // 2) Jede Sprungstelle mit der Warenkorb-Auswertung bewerten. Bewusst OHNE
-  //    customer_id / Kundengruppen im Kontext: Die Route ist anonym, also
-  //    darf sie nur sehen, was jeder Gast bezahlt. Eine Abfrage je Menge,
-  //    gebündelt über alle angefragten Varianten. Der Kontext trägt immer
-  //    mindestens ein Attribut (region_id oder den Gast-Marker), damit
-  //    Medusa die Preislisten-Regeln wirklich auswertet — siehe GUEST_CONTEXT.
+  // Bewusst ohne customer_id: Die Route darf nur sehen, was jeder Gast bezahlt. Der Kontext braucht
+  // immer region_id oder den Gast-Marker, siehe GUEST_CONTEXT.
   const baseContext: Record<string, unknown> = {
     currency_code: currencyCode,
   }
@@ -219,7 +188,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     })
   )
 
-  // 3) Punktwerte je Variante einsammeln und zu Stufen verschmelzen.
   const probesByVariant = new Map<string, Probe[]>(
     variantIds.map((id) => [id, []])
   )
@@ -233,10 +201,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       const hit = byPriceSet.get(priceSetId)
       let amount = toAmount(hit?.calculated_amount)
 
-      // Riegel: Gewinner aus einer Liste, die dieser Request nie erfüllen
-      // kann, werden verworfen — dann zählt der reguläre Preis (das
-      // original_amount), oder gar keiner. Greift nur, falls Medusas eigene
-      // Regelauswertung umgangen wurde; Details in tiers.ts.
+      // Zweiter Riegel: Ein Gewinner aus einer eingeschränkten Liste wird verworfen, dann zählt der
+      // reguläre Preis oder keiner.
       const winnerList = hit?.calculated_price?.price_list_id ?? null
       if (winnerList && restrictedLists.has(winnerList)) {
         const originalList = hit?.original_price?.price_list_id ?? null

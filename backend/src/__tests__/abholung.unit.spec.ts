@@ -1,11 +1,6 @@
 /**
- * «Wurde abgeholt» und die Sperre «Als versendet markieren» bei Abholung
- * (src/lib/abholung.ts, src/lib/abholung-schutz.ts, Routen unter
- * src/api/admin/orders/[id]/abholung).
- *
- * Medusas `markOrderFulfillmentAsDeliveredWorkflow` ist gemockt: Geprüft wird,
- * dass er für die richtigen Fälle mit der richtigen Eingabe läuft — nicht der
- * Workflow selbst (der braucht eine echte Datenbank). Alle Daten sind erfunden.
+ * `markOrderFulfillmentAsDeliveredWorkflow` ist gemockt, er braucht eine echte Datenbank. Geprüft
+ * wird, dass er für die richtigen Fälle mit der richtigen Eingabe läuft. Alle Daten sind erfunden.
  */
 
 jest.mock("@medusajs/medusa/core-flows", () => ({
@@ -56,7 +51,7 @@ const versandBestellung = (o: Record<string, unknown> = {}) =>
     ...o,
   })
 
-/** Fake-Container: `graph` antwortet je nach Entität. */
+/** `graph` antwortet je nach Entität. */
 function scope(
   bestellungen: unknown[],
   optionen: unknown[] = [],

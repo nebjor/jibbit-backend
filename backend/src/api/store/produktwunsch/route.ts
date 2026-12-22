@@ -9,13 +9,9 @@ import { createRateLimiter } from "../../../lib/rate-limit"
 import { PostProduktwunschBody } from "./validators"
 
 /**
- * POST /store/produktwunsch — Produktwunsch eines Besuchers an den Betreiber.
- *
- * Antwort 204 ohne Inhalt. Schutz vor Missbrauch: höchstens 5 Wünsche pro
- * Stunde und Adresse, dazu eine Obergrenze für alle zusammen. Beide Zähler
- * liegen im Arbeitsspeicher und lehnen ab, wenn keine Adresse erkennbar ist.
- *
- * Datenschutz: Wunschtext und E-Mail-Adresse stehen nie im Log.
+ * POST /store/produktwunsch, Antwort 204
+ * Beide Zähler liegen im Arbeitsspeicher und lehnen ab, wenn keine Adresse erkennbar ist.
+ * Wunschtext und E-Mail-Adresse stehen nie im Log.
  */
 
 const PRO_ADRESSE = createRateLimiter({ max: 5, windowMs: 60 * 60 * 1000 })

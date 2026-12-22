@@ -4,12 +4,6 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import type { AbholLage, AbholLieferung } from "./abholung"
 import { type PickupOrderLike, resolvePickup } from "./pickup"
 
-/**
- * Lädt, was «Wurde abgeholt» und die Sperre «Als versendet markieren» über
- * eine Bestellung wissen müssen. Abholung ja/nein entscheidet `resolvePickup`
- * (./pickup.ts) — dieselben drei Marker wie für die Mails.
- */
-
 const ORDER_FIELDS = [
   "id",
   "status",

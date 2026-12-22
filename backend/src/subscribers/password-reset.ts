@@ -10,12 +10,8 @@ import {
 } from "../lib/password-reset-email"
 
 /**
- * Passwort-zurücksetzen-E-Mail für Kundschaft (Storefront-Link) und
- * Admin-Benutzer (Link ins Dashboard).
- *
- * Die Reset-Routen antworten immer mit 201, egal ob es die Adresse gibt; der
- * Versand hängt am Event-Bus. Weder `data.token` (15 Minuten ein Zugang) noch
- * `data.entity_id` (die E-Mail-Adresse) dürfen ins Log.
+ * Die Reset-Routen antworten immer mit 201, egal ob es die Adresse gibt. Weder `data.token` (15
+ * Minuten ein Zugang) noch `data.entity_id` (die E-Mail-Adresse) dürfen ins Log.
  */
 
 type PasswordResetEvent = {

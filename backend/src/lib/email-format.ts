@@ -1,4 +1,4 @@
-/** Pfad, unter dem Medusa das Admin-Dashboard ausliefert (`admin.path`, Vorgabe "/app"). */
+/** `admin.path`, Medusas Vorgabe. */
 export const ADMIN_PATH = "/app"
 
 export function escapeHtml(value: unknown): string {
@@ -11,8 +11,7 @@ export function escapeHtml(value: unknown): string {
 }
 
 /**
- * Betrag im Schweizer Format, "CHF 1’234.50". Bewusst ohne Intl: dessen
- * Leerzeichen zwischen Währung und Betrag hängt von der ICU-Version ab.
+ * Bewusst ohne Intl: Dessen Leerzeichen zwischen Währung und Betrag hängt von der ICU-Version ab.
  */
 export function formatChf(value: unknown): string {
   const n = Number(value ?? 0)
@@ -22,8 +21,8 @@ export function formatChf(value: unknown): string {
 }
 
 /**
- * Absolute URL auf `path` unter `base`. Wirft, wenn `base` fehlt oder kein
- * http(s)-Ursprung ist: lieber keine E-Mail als eine mit kaputtem Link.
+ * Wirft, wenn `base` fehlt oder kein http(s)-Ursprung ist: lieber keine E-Mail als eine mit
+ * kaputtem Link.
  */
 export function absoluteUrl(base: string | undefined, envName: string, path: string): URL {
   if (!base?.trim()) {

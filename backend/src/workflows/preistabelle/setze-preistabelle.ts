@@ -24,10 +24,8 @@ import {
 import { ladePreistabelleZielStep, LadePreistabelleZielInput } from "./steps/lade-preistabelle-ziel"
 
 /**
- * Schreibt die Preistabelle: regulärer Preis als Basispreis der einzigen
- * Variante, die Staffel in die Aktionspreisliste (legt sie beim ersten Mal an),
- * Bild/Bezeichnung je Zeile in product.metadata. Nur Kern-Workflows mit
- * eigener Kompensation; idempotent.
+ * Regulärer Preis als Basispreis, Staffel in die Aktionspreisliste, Bild und Bezeichnung je Zeile
+ * in product.metadata. Nur Kern-Workflows mit eigener Kompensation.
  */
 export const setzePreistabelleWorkflow = createWorkflow(
   "setze-preistabelle",

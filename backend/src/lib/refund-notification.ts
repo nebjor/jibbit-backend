@@ -1,9 +1,6 @@
 /**
- * Inhalt der Rückerstattungs-Mail an die Kundschaft.
- *
- * `payment.refunded` nennt nur die ID der ZAHLUNG, nicht die der
- * Rückerstattung. Eine Zahlung kann mehrere Rückerstattungen haben
- * (Teilbeträge); welche davon eine Mail braucht, entscheidet `refundsToNotify`.
+ * `payment.refunded` nennt nur die ID der Zahlung, nicht die der Rückerstattung. Eine Zahlung kann
+ * mehrere haben.
  */
 
 import { grussHtml, grussText } from "./mail-gruss"
@@ -14,9 +11,8 @@ import { toAmount } from "./order-canceled-notification"
 import { type OrderView, htmlDocument, orderNumber } from "./order-notification"
 
 /**
- * So weit zurück gilt eine Rückerstattung als «gehört zu diesem Event». Deckt
- * verzögert zugestellte und wiederholte Events ab, ohne bei der nächsten
- * Rückerstattung alte, längst erledigte noch einmal zu melden.
+ * Deckt verzögert zugestellte und wiederholte Events ab, ohne alte Rückerstattungen noch einmal zu
+ * melden.
  */
 export const REFUND_WINDOW_MS = 60 * 60 * 1000
 
@@ -47,13 +43,9 @@ function timestamp(value: unknown): number {
 }
 
 /**
- * Rückerstattungen, die jetzt eine Mail bekommen: alle aus dem Zeitfenster,
- * älteste zuerst. Liegt keine im Fenster (Event kam sehr spät), die jüngste.
- *
- * Mehrere statt nur der jüngsten, weil zwei Rückerstattungen kurz
- * nacheinander sonst beide Events auf dieselbe (die jüngste) zeigen liessen und
- * die erste nie gemeldet würde. Doppelt geht trotzdem nichts raus: Der
- * Idempotenz-Schlüssel hängt an der ID der Rückerstattung.
+ * Alle aus dem Zeitfenster, sonst die jüngste. Nur die jüngste zu melden, liesse bei zwei
+ * Rückerstattungen kurz nacheinander die erste aus. Doppelversand verhindert der
+ * Idempotenz-Schlüssel.
  */
 export function refundsToNotify(
   payment: RefundedPaymentView,

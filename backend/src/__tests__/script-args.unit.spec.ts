@@ -1,11 +1,3 @@
-/**
- * script-args.ts — Probelauf ist der Normalfall, `schreiben` schaltet scharf,
- * und ein unbekanntes Argument bricht ab, statt still das Verhalten zu ändern.
- *
- * Hintergrund: ein beim Einfügen umbrochener Einzeiler verlor das `dry-run`
- * am Zeilenende, und update-catalog.ts schrieb scharf.
- */
-
 import {
   applyHint,
   checkScriptArgs,
