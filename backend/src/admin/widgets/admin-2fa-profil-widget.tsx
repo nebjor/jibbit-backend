@@ -83,9 +83,10 @@ const NotfallCodes = ({ faktorId }: { faktorId: string }) => {
             einem frischen Code aus der App.
           </Text>
         </div>
-        <div className="flex gap-x-2">
+        <div className="flex shrink-0 gap-x-2">
           <Input
             size="small"
+            className="w-40"
             aria-label="Code aus der App"
             autoComplete="one-time-code"
             inputMode="numeric"
