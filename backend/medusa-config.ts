@@ -254,7 +254,7 @@ module.exports = defineConfig({
           ...(zahlsConfigured
             ? [
                 {
-                  resolve: '@zahls/medusa-plugin/providers/zahls',
+                  resolve: './src/providers/zahls',
                   id: 'zahls',
                   options: buildZahlsProviderOptions(process.env),
                 },

@@ -169,12 +169,9 @@ describe("zahls-Plugin: Status → PaymentSessionStatus (auf 2.13.6)", () => {
     expect(utils.mapZahlsStatusToPaymentSessionStatus("authorized")).toBe("authorized")
   })
 
-  it("waiting → 'pending' — authorizePayment kann damit auf 2.13.6 nie fälschlich autorisieren", () => {
-    // Der Service mappt PENDING beim Autorisieren zwar weiter auf das (in
-    // 2.13.6 nicht existente) PENDING_AUTHORIZATION → undefined, aber
-    // authorizePaymentSession akzeptiert ausschliesslich 'authorized' oder
-    // 'captured' — alles andere (auch undefined) führt zum Abbruch der
-    // Autorisierung. Ein unbezahlter Gateway kann so nie zur Bestellung werden.
+  // Beim Abschliessen macht das Plugin daraus «pending_authorization»; das fängt
+  // src/providers/zahls ab, siehe zahls-provider.unit.spec.ts.
+  it("waiting → 'pending'", () => {
     expect(utils.mapZahlsStatusToPaymentSessionStatus("waiting")).toBe("pending")
   })
 })
