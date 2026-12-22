@@ -73,17 +73,19 @@ ENV NODE_ENV=production
 RUN mkdir -p /app/static /app/buchhaltung && chown node:node /app /app/static /app/buchhaltung
 USER node
 
-# nur das Build-Ergebnis übernehmen
+# Zuerst die Abhängigkeiten, dann das Build-Ergebnis. Die Abhängigkeiten sind
+# fast das ganze Image; solange sich die Lockfile nicht ändert, bleibt diese
+# Schicht gleich, und der Server lädt beim Deploy nur die paar MB darüber.
+# `npm ci` mit unserer Lockfile: im Betrieb laufen genau die Versionen, gegen
+# die auch getestet wurde. .npmrc muss mit (legacy-peer-deps, siehe oben).
+COPY --chown=node:node package.json package-lock.json .npmrc ./
+RUN npm ci --omit=dev --no-audit --no-fund --maxsockets=8 --fetch-timeout=120000 --fetch-retries=5 \
+  && npm cache clean --force
+
 COPY --from=builder --chown=node:node /app/.medusa/server ./
 
-# .npmrc auch hier: `medusa build` kopiert es nicht nach .medusa/server,
-# und das npm install unten liefe sonst in denselben ERESOLVE-Abbruch
-# (@zahls/medusa-plugin pinnt seine Peers exakt auf 2.18.0).
-COPY --chown=node:node .npmrc ./
-
-# das generierte package.json bringt keine Lockfile mit → install statt ci
-RUN npm install --omit=dev --maxsockets=8 --fetch-timeout=120000 \
-  && npm cache clean --force
+# Native Pakete müssen auf Alpine laden, sonst fällt das erst im Betrieb auf.
+RUN node -e "require('sharp'); require('@medusajs/medusa/package.json')"
 
 EXPOSE 9000
 
