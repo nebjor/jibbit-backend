@@ -1,0 +1,25 @@
+name: Pakete
+
+# Eigener Workflow nur für Pull Requests: scripts/deploy.sh verlangt, dass auf
+# main jede Prüfung grün ist, auch eine übersprungene zählt dort als rot.
+on:
+  pull_request:
+    paths: ["**/package.json", "**/package-lock.json", ".github/pakete-pruefen.mjs", ".github/workflows/pakete.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  luecken:
+    name: Bekannte Lücken
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        ordner: [".", backend] # das Docker-Image installiert aus backend/package-lock.json
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # der Merge-Commit und sein erster Elternteil, der Zielbranch
+      - run: git worktree add -q ../vorher HEAD^1
+      - run: node .github/pakete-pruefen.mjs "../vorher/${{ matrix.ordner }}" "${{ matrix.ordner }}"

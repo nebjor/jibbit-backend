@@ -213,6 +213,7 @@ prepare_env() {
     echo "# Von vps-bootstrap.sh erzeugt am $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "JWT_SECRET=$(openssl rand -hex 32)"
     echo "COOKIE_SECRET=$(openssl rand -hex 32)"
+    echo "AUTH_MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
     echo ""
     # Platzhalter, damit ueberhaupt gebaut werden kann.

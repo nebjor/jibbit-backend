@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
+import { ADMIN_SITZUNG_MS } from './src/lib/admin-mfa'
 import { publicUrl, publicUrlProblems } from './src/lib/public-urls'
 import { buildRedisModules } from './src/lib/redis-modules'
 import {
@@ -120,7 +121,7 @@ const isBuild = process.argv.includes('build')
  * die Tests brauchen keine echten Secrets. Ausserhalb von Produktion gilt ein
  * eindeutig benannter Dev-Wert (mit Warnung), damit lokal alles startet.
  */
-function requireSecret(name: 'JWT_SECRET' | 'COOKIE_SECRET'): string {
+function requireSecret(name: 'JWT_SECRET' | 'COOKIE_SECRET' | 'AUTH_MFA_ENCRYPTION_KEY'): string {
   const value = process.env[name]
   if (value) return value
   if (process.env.NODE_ENV === 'production' && !isBuild) {
@@ -184,6 +185,10 @@ module.exports = defineConfig({
         ? { connection: { ssl: { rejectUnauthorized: false } } }
         : { connection: { ssl: false } },
     ...(process.env.REDIS_URL ? { redisUrl: process.env.REDIS_URL } : {}),
+    // Nur der Admin benutzt Medusas Session-Cookie. `resave: false`, weil eine
+    // gleichzeitige Anfrage sonst den alten Stand zurückschreibt und damit die
+    // gerade bestandene 2FA oder das Abmelden rückgängig macht.
+    sessionOptions: { ttl: ADMIN_SITZUNG_MS, resave: false },
     http: {
       storeCors: process.env.STORE_CORS!,
       adminCors: process.env.ADMIN_CORS!,
@@ -193,6 +198,20 @@ module.exports = defineConfig({
     },
   },
   modules: [
+    // Ersetzt Medusas Standardeintrag, darum steht emailpass hier noch einmal.
+    // Pflicht-2FA für den Admin: src/lib/admin-mfa.ts, docs/admin-2fa.md
+    {
+      resolve: '@medusajs/medusa/auth',
+      options: {
+        providers: [{ resolve: '@medusajs/medusa/auth-emailpass', id: 'emailpass' }],
+        mfa: {
+          encryption_key: requireSecret('AUTH_MFA_ENCRYPTION_KEY'),
+          // Abschalten nur mit gültigem Code, nicht schon mit offener Sitzung.
+          disable_policy: 'challenge',
+          providers: [{ id: 'totp', options: { issuer: 'jibbit.ch Admin' } }],
+        },
+      },
+    },
     // Event-Bus, Workflow-Engine und Locking auf Redis — aber nur, wenn
     // REDIS_URL gesetzt ist (im Compose-Betrieb immer). Ohne die Variable ist
     // die Liste leer und Medusa nimmt seine In-Memory-Standardmodule; damit
@@ -235,7 +254,7 @@ module.exports = defineConfig({
           ...(zahlsConfigured
             ? [
                 {
-                  resolve: '@zahls/medusa-plugin/providers/zahls',
+                  resolve: './src/providers/zahls',
                   id: 'zahls',
                   options: buildZahlsProviderOptions(process.env),
                 },
