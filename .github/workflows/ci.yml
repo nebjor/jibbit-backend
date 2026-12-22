@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [admin-2fa, ohne-anmeldung, zahlung]
+        teil: [admin-2fa, admin-passwort, ohne-anmeldung, zahlung]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

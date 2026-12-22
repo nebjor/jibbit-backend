@@ -32,7 +32,10 @@ export const MELDUNG_2FA_ABGESCHALTET =
  */
 const codeVersuche = createRateLimiter({ max: 10, windowMs: 15 * 60 * 1000 })
 
-type Kontext = AuthenticatedMedusaRequest["auth_context"]
+type Kontext = AuthenticatedMedusaRequest["auth_context"] & {
+  /** Nur in der Sitzung, nie im Token: hier wurde das Passwort selbst geändert. */
+  passwort_geaendert_am?: string
+}
 
 type Stand = {
   faktorAktiv: boolean
@@ -72,11 +75,15 @@ async function ladeStand(
   ].map((zeit) => new Date(zeit ?? NaN).getTime())
   const bestandenAm = Date.parse(kontext.mfa_challenge_completed_at ?? "")
 
+  // Der eigene Passwortwechsel beendet die eigene Sitzung nicht. Die Frist zählt
+  // trotzdem weiter ab dem letzten Code.
+  const gueltigSeit = Math.max(bestandenAm, Date.parse(kontext.passwort_geaendert_am ?? "") || 0)
+
   return {
     faktorAktiv: !!faktor,
     bestanden:
       Date.now() - bestandenAm <= ADMIN_SITZUNG_MS &&
-      zuletztGeaendert.every((zeit) => bestandenAm >= zeit),
+      zuletztGeaendert.every((zeit) => gueltigSeit >= zeit),
     warAktiv: konto.app_metadata?.[MFA_WAR_AKTIV] === true,
     appMetadata: konto.app_metadata ?? {},
   }
@@ -196,4 +203,26 @@ function schalteSitzungNachEinrichtungFrei(req: AuthenticatedMedusaRequest, res:
     }
     return json(body)
   }
+}
+
+/**
+ * Nach dem Passwortwechsel aufrufen. Alle anderen Sitzungen und Token beendet
+ * `ladeStand`. Diese hier geht unter neuer Kennung weiter, damit auch eine
+ * Kopie ihres Cookies nichts mehr nützt.
+ */
+export async function behalteEigeneSitzung(req: AuthenticatedMedusaRequest) {
+  const kontext = req.session?.auth_context as Kontext | undefined
+  // Mit Token statt Cookie gibt es keine Sitzung, die bleiben könnte.
+  if (!kontext || kontext.auth_identity_id !== req.auth_context.auth_identity_id) return
+
+  await new Promise<void>((fertig, fehler) =>
+    req.session.regenerate((e?: Error) => (e ? fehler(e) : fertig()))
+  )
+  const jetzt = new Date()
+  req.session.auth_context = {
+    ...kontext,
+    passwort_geaendert_am: jetzt.toISOString(),
+    // Medusa selbst beendet Sitzungen, deren `iat` älter ist als das Passwort.
+    iat: Math.floor(jetzt.getTime() / 1000),
+  } as Kontext
 }

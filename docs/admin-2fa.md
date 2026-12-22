@@ -10,6 +10,7 @@ Einrichtung, Codes und Verschlüsselung bringt Medusa mit. Von uns kommt die Pfl
 
 - Offen ist der Admin nur mit aktivem Faktor **und** einer Prüfung, die höchstens 4 Stunden alt ist. Danach neu anmelden.
 - Passwort geändert, 2FA neu eingerichtet oder Admin gelöscht: alle älteren Sitzungen und Token sind sofort ungültig.
+  Nur wer das Passwort im Profil ändert, bleibt dort angemeldet, höchstens bis zum Ablauf der 4 Stunden.
 - 10 Codes pro Konto in 15 Minuten, danach Pause. Der Zähler liegt im Arbeitsspeicher und beginnt nach einem Neustart neu.
 - Jeder Code aus der App gilt einmal. Für die nächste Anmeldung den nächsten Code abwarten.
 - Abschalten braucht einen Code. Danach kann nur die laufende Sitzung eine neue 2FA setzen, das Passwort allein nicht.
@@ -32,6 +33,12 @@ Geheime API-Schlüssel gelten ohne 2FA. Anlegen kann sie nur, wer mit 2FA angeme
 3. Die 10 Wiederherstellungscodes ausserhalb des Handys aufbewahren. Jeder ersetzt einmal den Code aus der App.
 
 Neue Codes gibt es im Profil unter «Wiederherstellungscodes», mit einem frischen Code aus der App.
+
+## Passwort ändern
+
+Im Profil unter «Passwort ändern»: aktuelles Passwort, zweimal das neue (mindestens 8 Zeichen). Die 2FA und die
+Wiederherstellungscodes bleiben. Nach 10 Versuchen in 15 Minuten ist Pause. Aktuelles Passwort vergessen: auf der
+Anmeldeseite «Passwort vergessen», der Link kommt per E-Mail.
 
 ## Handy gewechselt
 

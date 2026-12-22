@@ -13,6 +13,7 @@ import { sammleNachschubMetadataFehler } from "../lib/nachschub"
 import { schuetzePreistabelle } from "../lib/preistabelle-schutz"
 import { sperreVersendetBeiAbholung } from "../lib/abholung-schutz"
 import { sperreAlsGeliefertMarkieren } from "../lib/zugestellt-schutz"
+import { PostPasswortSchema } from "./admin/passwort/validators"
 import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/validators"
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
 import { PostAdminEmailSchema } from "./admin/users/me/email/validators"
@@ -83,6 +84,12 @@ export default defineMiddlewares({
         authenticate("user", ["session", "bearer"], { allowUnregistered: true, requireMfa: false }),
         schuetzeMfaVerwaltung,
       ],
+    },
+    {
+      // Eigenes Passwort ändern, siehe docs/admin-2fa.md.
+      matcher: "/admin/passwort",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostPasswortSchema)],
     },
     {
       // Alle Schreibzugriffe auf Produkte/Varianten (auch Batch).
