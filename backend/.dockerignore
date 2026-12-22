@@ -10,3 +10,5 @@ uploads
 .vscode
 integration-tests
 src/__tests__
+Dockerfile
+.dockerignore
