@@ -63,5 +63,7 @@ jobs:
           tags: |
             ghcr.io/nebjor/jibbit-backend:${{ github.sha }}
             ghcr.io/nebjor/jibbit-backend:main
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Steckt im Image selbst und kostet kein eigenes Hochladen. Es genügt,
+          # damit die grosse Schicht mit den Abhängigkeiten gleich bleibt.
+          cache-from: type=registry,ref=ghcr.io/nebjor/jibbit-backend:main
+          cache-to: type=inline
