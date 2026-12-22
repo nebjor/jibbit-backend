@@ -12,8 +12,7 @@ Redis läuft als Dienst `redis` im Compose (`redis:7-alpine`, Volume `redis_data
 | Event-Bus | `@medusajs/medusa/event-bus-redis` | ja (neu) | Ereignisse wie `order.placed` liegen als Job in Redis, bis ein Subscriber sie verarbeitet hat. |
 | Workflow-Engine | `@medusajs/medusa/workflow-engine-redis` | ja (neu) | Wiederholungen und Timeouts von Workflow-Schritten, geplante Jobs (`src/jobs/`). |
 | Locking | `@medusajs/medusa/locking` mit Provider `locking-redis` | ja (neu) | Sperren beim Reservieren von Lagerbestand und im Checkout. |
-| Cache (`cache-inmemory`) | Standardmodul | nein | Nur für die laufende 2FA-Prüfung beim Anmelden (`docs/admin-2fa.md`). Nach einem Neustart meldet man sich einfach neu an. |
-| Caching (`@medusajs/medusa/caching`) | nicht geladen | nein | Nur aktiv mit dem Feature-Flag `MEDUSA_FF_CACHING` (in 2.13.6 als «WIP» markiert). Ein Cache gehört ausserdem nicht in ein Redis mit `noeviction`. |
+| Caching (`@medusajs/medusa/caching`) | Standardmodul | nein | Nur für die laufende 2FA-Prüfung beim Anmelden (`docs/admin-2fa.md`). Nach einem Neustart meldet man sich einfach neu an. Ein Cache gehört ausserdem nicht in ein Redis mit `noeviction`. |
 
 Alle Pakete sind Abhängigkeiten von `@medusajs/medusa`. Es kommt kein neues Paket dazu.
 

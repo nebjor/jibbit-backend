@@ -12,6 +12,7 @@ Einrichtung, Codes und Verschlüsselung bringt Medusa mit. Von uns kommt die Pfl
 - Passwort geändert, 2FA neu eingerichtet oder Admin gelöscht: alle älteren Sitzungen und Token sind sofort ungültig.
   Nur wer das Passwort im Profil ändert, bleibt dort angemeldet, höchstens bis zum Ablauf der 4 Stunden.
 - 10 Codes pro Konto in 15 Minuten, danach Pause. Der Zähler liegt im Arbeitsspeicher und beginnt nach einem Neustart neu.
+- Jeder Code aus der App gilt einmal. Für die nächste Anmeldung den nächsten Code abwarten.
 - Abschalten braucht einen Code. Danach kann nur die laufende Sitzung eine neue 2FA setzen, das Passwort allein nicht.
 
 Ausnahmen, genau in dieser Schreibweise:
@@ -19,6 +20,7 @@ Ausnahmen, genau in dieser Schreibweise:
 | Aufruf | Für wen | Warum |
 |---|---|---|
 | `GET /admin/users/me` (ohne Parameter) | angemeldet, Konto ohne 2FA | Ohne ihn zeigt das Dashboard die Profilseite nicht an. |
+| `GET /admin/modules` (ohne Parameter) | angemeldet, Konto ohne 2FA | Ebenso, seit Medusa 2.25. Liefert nur die Namen der Module. |
 | `POST /admin/invites/accept` | alle | Eingeladene haben noch kein Konto. Medusa prüft den Einladungslink. |
 | `GET /admin/feature-flags` | alle | Braucht schon die Anmeldeseite, in Medusa öffentlich. |
 
@@ -30,7 +32,7 @@ Geheime API-Schlüssel gelten ohne 2FA. Anlegen kann sie nur, wer mit 2FA angeme
 2. Bei «Zwei-Faktor-Authentifizierung» auf «Aktivieren», QR-Code scannen, Code eingeben.
 3. Die 10 Wiederherstellungscodes ausserhalb des Handys aufbewahren. Jeder ersetzt einmal den Code aus der App.
 
-Neue Codes gibt es im Profil unter «Wiederherstellungscodes».
+Neue Codes gibt es im Profil unter «Wiederherstellungscodes», mit einem frischen Code aus der App.
 
 ## Passwort ändern
 
@@ -82,7 +84,8 @@ Reihenfolge einhalten. Schritte 3 bis 6 direkt nacheinander.
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-3. **Deploy**: `sudo scripts/deploy.sh backend`. Eine Migration ist nicht nötig.
+3. **Deploy**: `sudo scripts/deploy.sh backend`. Die 2FA selbst braucht keine Migration, das Upgrade auf Medusa 2.25 schon.
+   Die Schritte stehen im PR «Medusa 2.22.2 → 2.25.1».
 4. **Alte Sitzungen löschen** (betrifft nur den Admin, Kunden bleiben angemeldet):
 
    ```bash
