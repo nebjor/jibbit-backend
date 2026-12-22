@@ -12,7 +12,7 @@ const JETZT = Date.now()
 const vor = (ms: number) => new Date(JETZT - ms).toISOString()
 const MINUTE = 60_000
 
-const FAKTOR = { id: "authmfa_1", status: "enabled", updated_at: vor(60 * MINUTE) }
+const FAKTOR = { id: "authmfa_1", status: "enabled", created_at: vor(60 * MINUTE), updated_at: vor(0) }
 const KONTO = {
   id: "authid_1",
   app_metadata: { user_id: "user_1" } as Record<string, unknown>,
@@ -75,9 +75,9 @@ describe("Sperre vor /admin", () => {
     ["Token von vor dem Einrichten", { kontext: { ...VOLL, mfa_enabled: false, mfa_challenge_completed_at: undefined } }],
     ["halb angemeldet, noch ohne actor_id", { kontext: { ...VOLL, actor_id: "" } }],
     ["unlesbarer Zeitpunkt", { kontext: { ...VOLL, mfa_challenge_completed_at: "ja" } }],
-    ["Prüfung zu lange her", { kontext: { ...VOLL, mfa_challenge_completed_at: vor(ADMIN_SITZUNG_MS + MINUTE) }, faktor: { ...FAKTOR, updated_at: vor(ADMIN_SITZUNG_MS * 2) }, konto: { ...KONTO, provider_identities: [] } }],
+    ["Prüfung zu lange her", { kontext: { ...VOLL, mfa_challenge_completed_at: vor(ADMIN_SITZUNG_MS + MINUTE) }, faktor: { ...FAKTOR, created_at: vor(ADMIN_SITZUNG_MS * 2) }, konto: { ...KONTO, provider_identities: [] } }],
     ["Faktor seither abgeschaltet", { kontext: VOLL, faktor: null }],
-    ["Faktor seither neu eingerichtet", { kontext: VOLL, faktor: { ...FAKTOR, updated_at: vor(0) } }],
+    ["Faktor seither neu eingerichtet", { kontext: VOLL, faktor: { ...FAKTOR, created_at: vor(0) } }],
     ["Passwort seither geändert", { kontext: VOLL, konto: { ...KONTO, provider_identities: [{ updated_at: vor(0) }] } }],
     ["Änderungszeit fehlt", { kontext: VOLL, faktor: { id: "authmfa_1", status: "enabled" } }],
     ["Konto gelöscht", { kontext: VOLL, konto: null }],
@@ -89,9 +89,24 @@ describe("Sperre vor /admin", () => {
   })
 
   it("lässt eine Prüfung kurz vor Ablauf noch gelten", async () => {
-    const alt = { ...FAKTOR, updated_at: vor(ADMIN_SITZUNG_MS * 2) }
+    const alt = { ...FAKTOR, created_at: vor(ADMIN_SITZUNG_MS * 2) }
     const kontext = { ...VOLL, mfa_challenge_completed_at: vor(ADMIN_SITZUNG_MS - MINUTE) }
     expect(await admin({ kontext, faktor: alt, konto: { ...KONTO, provider_identities: [] } })).toMatchObject({ offen: true })
+  })
+
+  it("behält die Sitzung, in der das Passwort geändert wurde, aber nicht länger als sonst", async () => {
+    const konto = { ...KONTO, provider_identities: [{ updated_at: vor(MINUTE / 2) }] }
+    const kontext = { ...VOLL, passwort_geaendert_am: vor(MINUTE / 2) }
+    expect(await admin({ kontext, konto })).toMatchObject({ offen: true })
+
+    for (const zu of [
+      { kontext, konto: { ...KONTO, provider_identities: [{ updated_at: vor(0) }] } },
+      { kontext, konto, faktor: { ...FAKTOR, created_at: vor(0), updated_at: vor(0) } },
+      { kontext: { ...kontext, mfa_challenge_completed_at: null }, konto },
+      { kontext: { ...kontext, mfa_challenge_completed_at: vor(ADMIN_SITZUNG_MS + MINUTE) }, konto },
+    ]) {
+      expect(await admin(zu)).toMatchObject({ offen: false, status: 401 })
+    }
   })
 
   it("lässt geheime API-Schlüssel durch, die Medusa schon geprüft hat", async () => {
@@ -111,10 +126,11 @@ describe("Sperre vor /admin", () => {
 
   const OHNE_FAKTOR: Fall = { kontext: { ...VOLL, mfa_challenge_completed_at: null }, faktor: null }
 
-  it("gibt einem Konto ohne Faktor nur das eigene Profil", async () => {
-    expect(await admin({ ...OHNE_FAKTOR, url: "/admin/users/me" })).toMatchObject({ offen: true })
+  it.each(["/admin/users/me", "/admin/modules"])("gibt einem Konto ohne Faktor zum Einrichten %s", async (url) => {
+    expect(await admin({ ...OHNE_FAKTOR, url })).toMatchObject({ offen: true })
     // Mit Faktor, aber ohne Prüfung, gibt es auch das nicht.
-    expect(await admin({ ...OHNE_FAKTOR, faktor: FAKTOR, url: "/admin/users/me" })).toMatchObject({ offen: false })
+    expect(await admin({ ...OHNE_FAKTOR, faktor: FAKTOR, url })).toMatchObject({ offen: false })
+    expect(await admin({ kontext: undefined, url })).toMatchObject({ offen: false })
   })
 
   it.each([
@@ -125,6 +141,9 @@ describe("Sperre vor /admin", () => {
     ["GET", "/admin/users/%6de"],
     ["GET", "/admin/users/me/../../orders"],
     ["GET", "/admin/users"],
+    ["GET", "/admin/modules?x=1"],
+    ["GET", "/admin/modules/"],
+    ["POST", "/admin/modules"],
     ["HEAD", "/admin/users/me"],
     ["POST", "/admin/users/me"],
     ["DELETE", "/admin/users/me"],

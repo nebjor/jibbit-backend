@@ -24,7 +24,8 @@
     "@zahls/medusa-plugin": "^0.0.1"
   },
   "overrides": {
-    "proxy-addr": "^2.0.8",
-    "body-parser": "^1.20.9"
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.1.12"
+    }
   }
 }

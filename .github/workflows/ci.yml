@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [admin-2fa, ohne-anmeldung, zahlung]
+        teil: [admin-2fa, admin-passwort, ohne-anmeldung, zahlung]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -126,7 +126,8 @@ jobs:
           tags: |
             ghcr.io/nebjor/jibbit-backend:${{ github.sha }}
             ghcr.io/nebjor/jibbit-backend:main
-          # Spart beide Installationen, solange die Lockfile gleich bleibt, und
-          # hält die grosse Schicht mit den Abhängigkeiten bytegleich.
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Hält die grosse Schicht mit den Abhängigkeiten bytegleich, solange die
+          # Lockfile gleich bleibt. Ohne mode=max: Die Entwicklungspakete der
+          # Build-Stufe hochzuladen dauert länger, als sie neu zu installieren.
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,scope=image

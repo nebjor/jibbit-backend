@@ -123,7 +123,7 @@ const PreistabelleWidget = ({ data: product }: DetailWidgetProps<HttpTypes.Admin
                       <Table.Cell>
                         <div className="flex items-center gap-x-2">
                           {url && (
-                            <img src={url} alt="" className="h-8 w-8 rounded object-cover" />
+                            <img src={url} alt="" className="h-8 w-8 rounded-sm object-cover" />
                           )}
                           <span>{z.label || (z.min_quantity === 1 ? "1 Stück" : `${z.min_quantity} Stück`)}</span>
                         </div>
@@ -314,7 +314,7 @@ const PreistabelleBearbeiten = ({
                         aria-pressed={z.image_id === b.id}
                         aria-label="Dieses Foto wählen"
                         className={
-                          "h-11 w-11 overflow-hidden rounded border-2 " +
+                          "h-11 w-11 overflow-hidden rounded-sm border-2 " +
                           (z.image_id === b.id
                             ? "border-ui-fg-interactive"
                             : "border-transparent")

@@ -13,8 +13,10 @@ import { sammleNachschubMetadataFehler } from "../lib/nachschub"
 import { schuetzePreistabelle } from "../lib/preistabelle-schutz"
 import { sperreVersendetBeiAbholung } from "../lib/abholung-schutz"
 import { sperreAlsGeliefertMarkieren } from "../lib/zugestellt-schutz"
+import { PostPasswortSchema } from "./admin/passwort/validators"
 import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/validators"
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
+import { PostAdminEmailSchema } from "./admin/users/me/email/validators"
 import { PostProduktwunschSchema } from "./store/produktwunsch/validators"
 import { PostAusverkauftAnfrageSchema } from "./store/ausverkauft-anfrage/validators"
 import { PostBestellungLoeschenSchema } from "./admin/orders/[id]/loeschen/validators"
@@ -84,6 +86,12 @@ export default defineMiddlewares({
       ],
     },
     {
+      // Eigenes Passwort ändern, siehe docs/admin-2fa.md.
+      matcher: "/admin/passwort",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostPasswortSchema)],
+    },
+    {
       // Alle Schreibzugriffe auf Produkte/Varianten (auch Batch).
       matcher: "/admin/products*",
       method: "POST",
@@ -135,6 +143,12 @@ export default defineMiddlewares({
       matcher: "/admin/customers/:id/email",
       method: "POST",
       middlewares: [validateAndTransformBody(PostKundenEmailSchema)],
+    },
+    {
+      // Eigene Login-Adresse, siehe docs/admin-email-aendern.md.
+      matcher: "/admin/users/me/email",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostAdminEmailSchema)],
     },
     {
       // «Als geliefert markieren» ist nicht vorgesehen, siehe lib/zugestellt-schutz.ts.
