@@ -19,6 +19,7 @@ Ausnahmen, genau in dieser Schreibweise:
 | Aufruf | Für wen | Warum |
 |---|---|---|
 | `GET /admin/users/me` (ohne Parameter) | angemeldet, Konto ohne 2FA | Ohne ihn zeigt das Dashboard die Profilseite nicht an. |
+| `GET /admin/modules` (ohne Parameter) | angemeldet, Konto ohne 2FA | Ebenso, seit Medusa 2.25. Liefert nur die Namen der Module. |
 | `POST /admin/invites/accept` | alle | Eingeladene haben noch kein Konto. Medusa prüft den Einladungslink. |
 | `GET /admin/feature-flags` | alle | Braucht schon die Anmeldeseite, in Medusa öffentlich. |
 

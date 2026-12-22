@@ -98,6 +98,12 @@ function istOeffentlich(req: AuthenticatedMedusaRequest): boolean {
   )
 }
 
+/**
+ * Ohne diese Aufrufe zeigt das Dashboard die Profilseite nicht an, auf der die
+ * 2FA eingerichtet wird. Mit Query liesse sich mehr abfragen.
+ */
+const FUER_EINRICHTUNG = ["GET /admin/users/me", "GET /admin/modules"]
+
 /** Sperre vor allem unter `/admin`. */
 export async function verlangeZweitenFaktor(
   req: AuthenticatedMedusaRequest,
@@ -114,12 +120,10 @@ export async function verlangeZweitenFaktor(
     return next()
   }
 
-  // Ohne diesen einen Aufruf zeigt das Dashboard die Profilseite nicht an, auf
-  // der die 2FA eingerichtet wird. Mit Query liesse sich mehr abfragen.
   if (
     stand &&
     !stand.faktorAktiv &&
-    `${req.method} ${req.originalUrl}` === "GET /admin/users/me"
+    FUER_EINRICHTUNG.includes(`${req.method} ${req.originalUrl}`)
   ) {
     return next()
   }

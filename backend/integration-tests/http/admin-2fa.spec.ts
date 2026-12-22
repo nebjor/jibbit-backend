@@ -157,6 +157,11 @@ medusaIntegrationTestRunner({
         for (const zugang of [{ token }, cookie]) {
           expect(await status(zugang)).toBe(401)
           expect(await status(zugang, "GET", "/admin/users/me")).toBe(200)
+          expect(await ruf("GET", "/admin/modules", zugang)).toMatchObject({
+            status: 200,
+            data: { modules: expect.arrayContaining([{ key: "user" }]) },
+          })
+          expect(await status(zugang, "GET", "/admin/modules/")).toBe(401)
           expect(await status(zugang, "GET", "/admin/users/me?fields=*")).toBe(401)
           expect(await status(zugang, "GET", "/admin/users/me/")).toBe(401)
           expect(await status(zugang, "POST", "/admin/users/me")).toBe(401)
@@ -203,6 +208,7 @@ medusaIntegrationTestRunner({
         for (const alt of [andereSitzung, { token: altesToken }]) {
           expect(await status(alt)).toBe(401)
           expect(await status(alt, "GET", "/admin/users/me")).toBe(401)
+          expect(await status(alt, "GET", "/admin/modules")).toBe(401)
           expect(await status(alt, "GET", "/auth/mfa/factors")).toBe(401)
           expect(await status(alt, "POST", "/auth/mfa/recovery-codes")).toBe(401)
           expect(await status(alt, "DELETE", `/auth/mfa/factors/${faktor.id}`)).toBe(401)

@@ -111,10 +111,11 @@ describe("Sperre vor /admin", () => {
 
   const OHNE_FAKTOR: Fall = { kontext: { ...VOLL, mfa_challenge_completed_at: null }, faktor: null }
 
-  it("gibt einem Konto ohne Faktor nur das eigene Profil", async () => {
-    expect(await admin({ ...OHNE_FAKTOR, url: "/admin/users/me" })).toMatchObject({ offen: true })
+  it.each(["/admin/users/me", "/admin/modules"])("gibt einem Konto ohne Faktor zum Einrichten %s", async (url) => {
+    expect(await admin({ ...OHNE_FAKTOR, url })).toMatchObject({ offen: true })
     // Mit Faktor, aber ohne Prüfung, gibt es auch das nicht.
-    expect(await admin({ ...OHNE_FAKTOR, faktor: FAKTOR, url: "/admin/users/me" })).toMatchObject({ offen: false })
+    expect(await admin({ ...OHNE_FAKTOR, faktor: FAKTOR, url })).toMatchObject({ offen: false })
+    expect(await admin({ kontext: undefined, url })).toMatchObject({ offen: false })
   })
 
   it.each([
@@ -125,6 +126,9 @@ describe("Sperre vor /admin", () => {
     ["GET", "/admin/users/%6de"],
     ["GET", "/admin/users/me/../../orders"],
     ["GET", "/admin/users"],
+    ["GET", "/admin/modules?x=1"],
+    ["GET", "/admin/modules/"],
+    ["POST", "/admin/modules"],
     ["HEAD", "/admin/users/me"],
     ["POST", "/admin/users/me"],
     ["DELETE", "/admin/users/me"],
