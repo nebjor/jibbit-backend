@@ -6,11 +6,8 @@ weiterer Shop: stecklingspost.ch.
 
 ## Zwei Betriebsarten
 
-- **Standard** (`SHOP_STRICT` nicht gesetzt): fehlende Werte fallen auf die
-  bisherigen jibbit-Werte zurück. Der laufende jibbit-Server braucht deshalb
-  keine Änderung an seiner `.env`. Der Rückfall ist ein Übergang; sobald jibbit
-  alle Werte unten explizit setzt, kann `SHOP_STRICT=true` gesetzt und der
-  Rückfall entfernt werden.
+- **Standard** (`SHOP_STRICT` nicht gesetzt): Fehlende Werte fallen auf die jibbit-Werte zurück. Setzt jibbit alle
+  Werte unten selbst, kann `SHOP_STRICT=true` gesetzt und der Rückfall entfernt werden.
 - **`SHOP_STRICT=true`** (neue Shops): kein Rückfall auf jibbit. Fehlen
   Pflichtwerte, wirft die erste Konfig-Abfrage einen Fehler, der alle fehlenden
   Variablen nennt (`ShopConfigError`). Mails und Admin-Aktionen schlagen dann
@@ -38,14 +35,18 @@ Tabelle (jibbit); mit strict `Aktionspreise <STORE_NAME>`.
 Weitere, schon bisher shop-neutrale Variablen (SMTP_*, `SMTP_FROM`,
 `MEDUSA_BACKEND_URL`, Zahlungs-Provider) stehen in `.env.example`.
 
+`STORE_URL` hat keinen jibbit-Rückfall: In Produktion bricht der Start ohne sie ab.
+
 ### Zu beachten
 
+- **Durchreichen**: `docker-compose.yml` gibt dem Container nur weiter, was dort unter `environment:` steht. Die
+  Variablen `SHOP_*` und `CLIENT_IP_HEADER` fehlen dort noch; in der `.env` allein wirken sie nicht.
 - **Preisliste**: Medusa sucht die Preisliste per Titel
   (`lib/preistabelle-daten.ts`, `workflows/preistabelle`). Wird
   `SHOP_PRICE_LIST_TITLE` bei einem bestehenden Shop geändert, wird die alte
   Liste nicht mehr gefunden und beim nächsten Speichern eine neue angelegt.
   Bei jibbit also nie ändern, ohne die Liste in der Datenbank umzubenennen.
-- **Client-IP-Header**: Der Backend liest `CLIENT_IP_HEADER` (Default
+- **Client-IP-Header**: Das Backend liest `CLIENT_IP_HEADER` (Default
   `x-client-ip`) und akzeptiert zusätzlich immer den alten `x-jibbit-client-ip`.
   Die jibbit-Storefront kann also unverändert weiterlaufen und später auf
   `x-client-ip` umgestellt werden; eine neue Storefront sendet `x-client-ip`.
@@ -65,8 +66,7 @@ ersetzen:
 - Produktdaten und Bilder: `data/*.json`/`*.csv`, `backend/media`, `scripts/prepare-product-images.mjs`,
   `src/scripts/import-product-images.ts`, `docs/produktbilder.md`
 - Katalog, Kategorien und Versandtarife im Seed (`src/scripts/seed.ts`)
-- Standort-/Marktdokumente: `docs/seo-*.md`, `docs/launch-roadmap.md`,
-  `docs/buchhaltung.md`
+- Standort-/Marktdokumente: `docs/google-traffic.md`, `docs/buchhaltung.md`
 - Deploy-Details: `Caddyfile`, `deploy/nginx`, `scripts/vps-bootstrap.sh`, `scripts/backup.sh` (Domains `api.jibbit.ch`, `api-test.jibbit.ch`)
 - Der Legacy-Header `x-jibbit-client-ip` und die jibbit-Defaults in
   `lib/shop-config.ts` (`JIBBIT_DEFAULTS`) fallen im Template weg.
