@@ -6,6 +6,7 @@
  * Text, nicht in `data` der Notification (das landet in der Datenbank).
  */
 
+import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { adminUrl, escapeHtml } from "./email-format"
 
@@ -73,7 +74,7 @@ export function renderInviteEmail(input: InviteRenderInput): EmailContent {
     ``,
     ignore,
     ``,
-    store,
+    ...grussText(),
   ].join("\n")
 
   const html = [
@@ -82,7 +83,7 @@ export function renderInviteEmail(input: InviteRenderInput): EmailContent {
     `<p><a href="${escapeHtml(link)}">Einladung annehmen und Zugang anlegen</a></p>`,
     `<p>${escapeHtml(validity)} ${escapeHtml(expired)}</p>`,
     `<p>${escapeHtml(ignore)}</p>`,
-    `<p>${escapeHtml(store)}</p>`,
+    grussHtml(),
   ].join("\n")
 
   return { subject: `${store}: Einladung ins Admin`, text, html }

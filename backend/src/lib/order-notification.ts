@@ -1,3 +1,4 @@
+import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { adminUrl, escapeHtml, formatChf } from "./email-format"
 import { isPickupOrder } from "./pickup"
@@ -220,8 +221,7 @@ export function renderOrderConfirmation(order: OrderView, settings: OrderMailSet
     ``,
     `Fragen zu deiner Bestellung? Schreib uns an ${contactEmail}.`,
     ``,
-    `Liebe Grüsse`,
-    store,
+    ...grussText(),
   ].join("\n")
 
   const html = htmlDocument(`<p>${escapeHtml(greeting)}</p>
@@ -235,7 +235,7 @@ ${vatNote ? `<p style="${STYLE_MUTED};font-size:13px;margin:0 0 20px">Hinweis: $
 <p style="margin:0 0 20px">${delivery.lines.map(escapeHtml).join("<br>")}</p>`
     : ""
 }<p>Fragen zu deiner Bestellung? Schreib uns an <a href="mailto:${contactEmail}">${contactEmail}</a>.</p>
-<p>Liebe Grüsse<br>${escapeHtml(store)}</p>`)
+${grussHtml()}`)
 
   return { subject, text, html }
 }

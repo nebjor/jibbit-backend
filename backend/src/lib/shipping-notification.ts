@@ -11,6 +11,7 @@
  * Abholzeiten und keine Sendungsnummer.
  */
 
+import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { getShopConfig } from "./shop-config"
 import { escapeHtml } from "./email-format"
@@ -226,8 +227,7 @@ export function renderShippingConfirmation(
     ``,
     `${questions} Schreib uns an ${getShopConfig().contactEmail}.`,
     ``,
-    `Liebe Grüsse`,
-    store,
+    ...grussText(),
   ].join("\n")
 
   const html = htmlDocument(`<p>${escapeHtml(greeting)}</p>
@@ -254,7 +254,7 @@ ${
 <p style="margin:0 0 20px">${delivery.lines.map(escapeHtml).join("<br>")}</p>`
     : ""
 }<p>${escapeHtml(questions)} Schreib uns an <a href="mailto:${getShopConfig().contactEmail}">${getShopConfig().contactEmail}</a>.</p>
-<p>Liebe Grüsse<br>${escapeHtml(store)}</p>`)
+${grussHtml()}`)
 
   return { subject, text, html }
 }

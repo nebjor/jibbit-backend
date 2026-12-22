@@ -31,6 +31,8 @@ export interface ShopConfig {
   /** Zeilen der Abholadresse; leer = der Shop bietet keine Abholung an. */
   pickupAddressLines: string[]
   pickupHours: string
+  /** Name unter «Liebe Grüsse» in den Mails (./mail-gruss.ts). */
+  mailSignature: string
   /** Hinweis zur MWST in der Bestätigung; leer = keine Zeile. */
   vatNote: string
   /** Titel der Preisliste mit den Mengenstaffeln (wird per Titel gesucht!). */
@@ -48,8 +50,9 @@ export const JIBBIT_DEFAULTS = {
   storeName: "jibbit",
   contactEmail: "info@jibbit.ch",
   orderNotificationTo: "joris@jibbit.ch",
-  pickupAddress: "jibbit (Neber Import)|Unterwegli 1|8404 Winterthur",
+  pickupAddress: "jibbit.ch (Neber Import)|Unterwegli 1|8404 Winterthur",
   pickupHours: "Mo–Fr 09:00–17:00",
+  mailSignature: "Joris",
   vatNote: "keine MWST ausgewiesen (nicht mehrwertsteuerpflichtig)",
   priceListTitle: "Aktionspreise jibbit.ch",
 } as const
@@ -115,6 +118,7 @@ export function loadShopConfig(env: ShopEnv = process.env): ShopConfig {
     orderNotificationTo: recipients.length ? recipients : [JIBBIT_DEFAULTS.orderNotificationTo],
     pickupAddressLines: list(pickupRaw, "|"),
     pickupHours,
+    mailSignature: clean(env.SHOP_MAIL_SIGNATURE) ?? fallback("mailSignature") ?? name,
     vatNote,
     priceListTitle: clean(env.SHOP_PRICE_LIST_TITLE) ?? (strict ? `Aktionspreise ${name}` : JIBBIT_DEFAULTS.priceListTitle),
     clientIpHeader: (clean(env.CLIENT_IP_HEADER) ?? DEFAULT_CLIENT_IP_HEADER).toLowerCase(),
