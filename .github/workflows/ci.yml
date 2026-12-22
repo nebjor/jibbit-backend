@@ -19,7 +19,18 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Schlüssel ist die exakte Lockfile, ohne Ausweichschlüssel: es wird nie ein
+      # node_modules eines anderen Standes benutzt.
+      - id: modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            backend/node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Typecheck (server)
@@ -28,10 +39,8 @@ jobs:
       - name: Unit tests
         run: npm run test:unit --workspace=backend
 
-      - name: Build
-        run: npm run build --workspace=backend
-
-  # Baut das Docker-Image, das auf dem Server läuft. Bei Pull Requests nur zur
+  # Baut das Docker-Image, das auf dem Server läuft (mit `npm run build`, darum
+  # steht der Build nicht noch einmal oben). Bei Pull Requests nur zur
   # Kontrolle; auf main landet es in der GitHub-Registry, und der Server lädt es
   # von dort (scripts/deploy.sh), statt selbst rund 20 Minuten zu bauen.
   image:
@@ -63,7 +72,7 @@ jobs:
           tags: |
             ghcr.io/nebjor/jibbit-backend:${{ github.sha }}
             ghcr.io/nebjor/jibbit-backend:main
-          # Steckt im Image selbst und kostet kein eigenes Hochladen. Es genügt,
-          # damit die grosse Schicht mit den Abhängigkeiten gleich bleibt.
-          cache-from: type=registry,ref=ghcr.io/nebjor/jibbit-backend:main
-          cache-to: type=inline
+          # Spart beide Installationen, solange die Lockfile gleich bleibt, und
+          # hält die grosse Schicht mit den Abhängigkeiten bytegleich.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
