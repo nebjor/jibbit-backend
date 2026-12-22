@@ -84,17 +84,12 @@ Zwei Konsequenzen:
    `backend/.npmrc`, letzteres wandert in beide Docker-Stages). `overrides`
    in package.json greifen bei Peer-Konflikten nicht. Beim Upgrade auf
    2.18.x den Schalter wieder entfernen.
-2. **Eine bekannte, harmlose Lücke (seit dem Upgrade auf Medusa 2.22.2 geschlossen, Text nur historisch):** `PaymentActions.PENDING_AUTHORIZATION`
-   und `PaymentSessionStatus.PENDING_AUTHORIZATION` existieren in 2.13.6
-   nicht — für den Status `waiting` liefert das Plugin deshalb `undefined`.
-   Folgen: ein `waiting`-Webhook erzeugt einen wirkungslosen (ggf. als
-   fehlgeschlagen geloggten) Workflow-Lauf, und `authorizePayment` auf einem
-   unbezahlten Gateway schlägt mit «was not authorized» fehl — Letzteres ist
-   inhaltlich korrekt (unbezahlt darf nicht autorisieren), nur der Statuswert
-   ist unschön. **Es kann dadurch weder eine Bestellung ohne Zahlung noch
-   eine Doppelbelastung entstehen.** Festgehalten in
-   `src/__tests__/zahls-plugin-webhook.unit.spec.ts`; der Test macht ein
-   späteres Medusa-Upgrade an dieser Stelle sichtbar.
+2. **Offene Zahlungen (`waiting`):** Auf 2.13.6 schlug das Abschliessen einer
+   unbezahlten Bestellung fehl. Seit Medusa 2.22 legt Medusa bei der Antwort
+   `pending_authorization` des Plugins eine **unbezahlte Bestellung** an. Darum
+   ist nicht das Plugin direkt registriert, sondern
+   `backend/src/providers/zahls`: gleicher Code, aber offene Zahlungen gelten
+   als nicht bezahlt. Bei einem Plugin-Update prüfen, ob es das noch braucht.
 
 ### Alternative: Projekt auf 2.18.0 heben
 
