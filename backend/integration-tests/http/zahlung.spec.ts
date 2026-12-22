@@ -265,15 +265,16 @@ medusaIntegrationTestRunner({
         await nichtsBestellt(cartId)
       })
 
-      // OFFENER FEHLER, seit Medusa 2.14: Das Plugin meldet beim Abschliessen
-      // «pending_authorization», und Medusa legt dafür eine unbezahlte Bestellung an.
-      // Ist er behoben, wird dieser Test rot: dann `.failing` entfernen.
-      it.failing("nicht bezahlt: wer die Dankesseite von Hand öffnet, bekommt keine Bestellung", async () => {
+      it("nicht bezahlt: die Dankesseite gibt keine Bestellung, eine spätere Zahlung schon", async () => {
         const cartId = await warenkorb()
-        await zurBezahlseite(cartId)
+        const id = await zurBezahlseite(cartId)
         await store("POST", `/carts/${cartId}/complete`)
         await verarbeitet()
         await nichtsBestellt(cartId)
+
+        await webhook(zahls.beende(id, "confirmed"))
+        await verarbeitet()
+        await einmalBezahlt(HEFTCHEN.preis + PORTO)
       })
 
       it("falsche, fremde oder fehlende Signatur: nichts passiert", async () => {
