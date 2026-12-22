@@ -66,7 +66,7 @@ export default async function checkPaymentSetup({ container }: ExecArgs) {
   }
   for (const p of dbProviders) {
     logger.info(
-      `${p.id}  (is_enabled laut DB: ${p.is_enabled}; auf 2.13.6 nicht aussagekräftig)`
+      `${p.id}  (is_enabled laut DB: ${p.is_enabled}; allein nicht aussagekräftig)`
     )
   }
 

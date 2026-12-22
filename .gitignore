@@ -19,18 +19,8 @@ backend/.medusa/
 # Backup (dev only)
 _backup/
 
-# ─── Odoo-Export ────────────────────────────────────────────────────────────
-# Enthält Personendaten (Namen, Anschriften, E-Mail-Adressen, Bestellhistorie)
-# und fällt damit unter das Schweizer DSG. Nichts davon gehört ins Repository —
-# ein einmal gepushter Commit ist über die Git-Historie nicht mehr löschbar,
-# ohne die Historie umzuschreiben.
-#
-# Ablage, Aufbewahrungsfrist und Löschung: docs/odoo-datenmigration.md
-#
-# Die Muster sind bewusst auf das Repository-Wurzelverzeichnis verankert.
-# Ein blosses `orders.json` würde JEDE gleichnamige Datei in jedem
-# Unterverzeichnis verschlucken — auch eine spätere Testfixture, und zwar
-# stillschweigend.
+# Odoo-Export: Personendaten (DSG), siehe docs/odoo-datenmigration.md. Nur im Wurzelverzeichnis, damit
+# eine gleichnamige Testdatei woanders nicht still verschwindet.
 /odoo-export/
 /odoo-export-*/
 /partners.json
@@ -38,7 +28,5 @@ _backup/
 /orders.json
 /orders-summary.json
 
-# ─── Galaxus-Exporte ────────────────────────────────────────────────────────
-# Erzeugte CSV-Dateien (galaxus-export.ts) — Momentaufnahmen von Preisen und
-# Beständen, die bei jedem Lauf neu entstehen. Gehören nicht ins Repository.
+# Erzeugte CSV-Dateien von galaxus-export.ts
 /export/

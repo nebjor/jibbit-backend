@@ -127,7 +127,7 @@ describe("zahls-Plugin: Status → Medusa-Webhook-Aktion (Medusa 2.22.2)", () =>
     expect(utils.mapZahlsStatusToWebhookAction("declined")).toBe("failed")
   })
 
-  it("waiting → 'pending_authorization' (Lücke aus 2.13.6 seit 2.14+ geschlossen)", () => {
+  it("waiting → 'pending_authorization'", () => {
     expect(utils.mapZahlsStatusToWebhookAction("waiting")).toBe("pending_authorization")
   })
 
@@ -138,13 +138,13 @@ describe("zahls-Plugin: Status → Medusa-Webhook-Aktion (Medusa 2.22.2)", () =>
   })
 })
 
-describe("zahls-Plugin: Status → PaymentSessionStatus (auf 2.13.6)", () => {
+describe("zahls-Plugin: Status → PaymentSessionStatus", () => {
   it("confirmed → 'captured', authorized → 'authorized'", () => {
     expect(utils.mapZahlsStatusToPaymentSessionStatus("confirmed")).toBe("captured")
     expect(utils.mapZahlsStatusToPaymentSessionStatus("authorized")).toBe("authorized")
   })
 
-  it("waiting → 'pending' — authorizePayment kann damit auf 2.13.6 nie fälschlich autorisieren", () => {
+  it("waiting → 'pending' — authorizePayment kann damit nie fälschlich autorisieren", () => {
     // authorizePaymentSession nimmt nur 'authorized' oder 'captured' an: Ein unbezahlter Gateway
     // wird nie zur Bestellung.
     expect(utils.mapZahlsStatusToPaymentSessionStatus("waiting")).toBe("pending")
