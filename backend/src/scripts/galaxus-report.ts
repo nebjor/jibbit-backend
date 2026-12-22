@@ -1,20 +1,8 @@
 /**
- * Galaxus-Bereitschaftsbericht — prüft den Katalog in der Datenbank gegen
- * die Pflichtangaben des Galaxus-Händlerprogramms und listet je Variante,
- * was fehlt (EAN, Gewicht, Marke, Bild, Bestand, Preis, Beschreibung).
- *
- *   cd backend
- *   npx medusa exec ./src/scripts/galaxus-report.ts
+ * Prüft den Katalog gegen die Pflichtangaben von Galaxus und listet je Variante, was fehlt. Liest
+ * nur.
  *   npx medusa exec ./src/scripts/galaxus-report.ts csv=../export/galaxus-bereitschaft.csv
- *
- * Argumente OHNE Bindestrich-Präfix — `medusa exec` lehnt unbekannte
- * Optionen ab, siehe script-args.ts.
- *
- *   csv=<pfad>   Bericht zusätzlich als CSV schreiben (Semikolon, UTF-8) —
- *                als Arbeitsliste zum Nachpflegen der Daten.
- *
- * Der Bericht liest NUR und schreibt nie in die Datenbank. Nachgepflegt
- * werden die Daten im Admin — siehe nebjor/jibbit-internal (privat), galaxus-marktplatz.md.
+ * Nachgepflegt wird im Admin, siehe nebjor/jibbit-internal (privat), galaxus-marktplatz.md.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -56,7 +44,6 @@ export default async function galaxusReport({ container, args }: ExecArgs) {
     logger.info(`  ${"".padEnd(30)} ${status}`)
   }
 
-  // Zusammenfassung: wie oft fehlt welches Feld?
   const counts = new Map<string, number>()
   for (const { fehlt } of rows) {
     for (const f of fehlt) {

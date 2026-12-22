@@ -1,12 +1,6 @@
 /**
- * Der Abgleich «Region bietet an» ↔ «Prozess registriert».
- *
- * Der Fall, den diese Datei festhält, ist der, der die Kasse auf test.jibbit.ch
- * mit «Die Zahlung liess sich nicht vorbereiten» antworten lässt: die Region
- * führt pp_zahls_zahls weiter, der laufende Prozess registriert ihn aber
- * nicht (weil ein ZAHLS_*-Wert fehlt). Von aussen ist das nicht zu sehen —
- * `GET /store/payment-providers` liefert den Provider trotzdem aus, und
- * `is_enabled` bleibt auf 2.13.6 für immer `true`.
+ * Der Fall, der die Kasse blockiert: Die Region führt pp_zahls_zahls weiter, der laufende Prozess
+ * registriert ihn aber nicht.
  */
 
 import {
@@ -42,7 +36,6 @@ describe("expectedRegisteredProviders", () => {
     expect(
       expectedRegisteredProviders({ ...VOLLE_ENV, ZAHLS_API_KEY: "" })
     ).toEqual([SYSTEM_DEFAULT_PROVIDER_ID])
-    // Reiner Whitespace zaehlt als leer — ein " " ist nie ein Schluessel.
     expect(
       expectedRegisteredProviders({ ...VOLLE_ENV, ZAHLS_WEBHOOK_SECRET: "  " })
     ).toEqual([SYSTEM_DEFAULT_PROVIDER_ID])
@@ -61,9 +54,7 @@ describe("analysePaymentSetup", () => {
     const texte = findings.map((f) => f.text).join("\n")
     expect(texte).toContain("Unable to retrieve the payment provider")
     expect(texte).toContain(ZAHLS_PROVIDER_ID)
-    // Der fehlende Wert wird benannt …
     expect(texte).toContain("ZAHLS_API_KEY")
-    // … aber nie ein Wert ausgegeben.
     expect(texte).not.toContain("secret")
   })
 
@@ -87,7 +78,7 @@ describe("analysePaymentSetup", () => {
       env: { NODE_ENV: "development" },
     })
 
-    // Kein Fehler — nur Warnungen (zahls.ch fehlt an der Region, Env leer …).
+    // Nur Warnungen (zahls.ch fehlt an der Region, Env leer …).
     expect(findings.filter((f) => f.level === "fehler").map((f) => f.text))
       .toEqual([
         expect.stringContaining("zahls.ch ist in dieser Umgebung nicht konfiguriert"),
@@ -108,7 +99,6 @@ describe("analysePaymentSetup", () => {
         expect.stringContaining("ZAHLS_API_SECRET wurde am 03.09.2026 in ZAHLS_API_KEY umbenannt"),
       ])
     )
-    // Nie den Wert.
     expect(findings.map((f) => f.text).join("\n")).not.toContain("alter-wert")
   })
 

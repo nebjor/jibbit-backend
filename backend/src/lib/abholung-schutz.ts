@@ -5,27 +5,11 @@ import { MELDUNG_VERSENDET_GESPERRT } from "./abholung"
 import { ladeAbholLage } from "./abholung-daten"
 
 /**
- * Sperre «Als versendet markieren» für Abholbestellungen.
- *
- * Die Abholung ist eine gewöhnliche Shipping Option ohne Fulfillment-Set vom
- * Typ `pickup` (docs/abholung-im-laden.md), darum bietet das Dashboard auch
- * bei Abholbestellungen «Als versendet markieren» an. Dort ist der richtige
- * Schritt aber «Wurde abgeholt» (./abholung.ts). Das Widget `abholung` blendet
- * den Knopf aus; diese Middleware ist der Riegel dahinter für
- * POST /admin/orders/:id/fulfillments/:fulfillment_id/shipments — auch bei
- * direktem API-Aufruf oder zwischengespeicherter Oberfläche.
- *
- * Versandbestellungen laufen unverändert durch.
- *
- * Lässt sich nicht feststellen, ob es eine Abholung ist (Datenbankfehler),
- * geht der Request DURCH und es steht eine Warnung im Log. Begründung: Ein
- * fälschlich gesperrter Versand hält das Kerngeschäft auf (Paket ist weg, im
- * Admin nicht als versendet erfassbar, keine Versandbestätigung). Ein
- * fälschlich durchgelassener Abholauftrag ist dagegen harmlos: Er steht als
- * «versendet» da, und eine zweite Abholbereit-Mail gibt es nicht (gleicher
- * Schlüssel `shipping-confirmation:<Fulfillment-ID>`, ./shipment-mail.ts).
- * `resolvePickup` selbst entscheidet im Zweifel genauso («Versand»).
- * Unbekannte Bestellung: ebenfalls durch, Medusas Route antwortet dann 404.
+ * Riegel hinter dem Widget `abholung`: sperrt «Als versendet markieren» für Abholbestellungen auch
+ * beim direkten API-Aufruf.
+ * Lässt sich nicht feststellen, ob es eine Abholung ist, geht der Request durch: Ein fälschlich
+ * gesperrter Versand hält das Kerngeschäft auf, ein durchgelassener Abholauftrag ist harmlos (keine
+ * zweite Mail, gleicher Schlüssel). Bei unbekannter Bestellung antwortet Medusas Route mit 404.
  */
 export async function sperreVersendetBeiAbholung(
   req: MedusaRequest,

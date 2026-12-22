@@ -1,19 +1,6 @@
 /**
- * Shop-Konfiguration — alles, was einen Shop vom anderen unterscheidet,
- * aus der Umgebung. Reine Logik ohne @medusajs-Importe.
- *
- * Zwei Betriebsarten:
- *
- *   - Standard (SHOP_STRICT leer): fehlende Werte fallen auf die bisherigen
- *     jibbit-Werte zurück. So verhält sich der bestehende jibbit-Server ohne
- *     Änderung an seiner .env gleich wie vorher. Die Defaults sind Übergang:
- *     sobald jibbit alle Werte in der .env setzt (siehe .env.example), kann
- *     SHOP_STRICT=true gesetzt und der Rückfall abgebaut werden.
- *   - SHOP_STRICT=true (neue Shops): keine jibbit-Defaults. Pflichtwerte
- *     fehlen -> Fehler mit Liste aller fehlenden Variablen.
- *
- * Gelesen wird bei jedem Aufruf (kein Cache), damit Tests die Umgebung
- * setzen können; die Kosten sind ein paar String-Operationen.
+ * Fehlende Werte fallen auf die jibbit-Werte zurück; mit SHOP_STRICT=true sind sie ein Fehler.
+ * Gelesen wird bei jedem Aufruf, damit Tests die Umgebung setzen können. Siehe docs/shop-config.md.
  */
 
 import { publicUrl } from "./public-urls"
@@ -22,30 +9,27 @@ export type ShopEnv = Record<string, string | undefined>
 
 export interface ShopConfig {
   storeName: string
-  /** Basis-URL der Storefront, ohne abschliessenden Slash. */
+  /** Ohne abschliessenden Schrägstrich. */
   storeUrl: string
-  /** Adresse, die in Kundenmails als Kontakt steht. */
   contactEmail: string
-  /** Empfänger der Betreiber-Mail bei neuen Bestellungen. */
   orderNotificationTo: string[]
-  /** Zeilen der Abholadresse; leer = der Shop bietet keine Abholung an. */
+  /** Leer = der Shop bietet keine Abholung an. */
   pickupAddressLines: string[]
   pickupHours: string
-  /** Name unter «Liebe Grüsse» in den Mails (./mail-gruss.ts). */
+  /** Name unter «Liebe Grüsse». */
   mailSignature: string
-  /** Hinweis zur MWST in der Bestätigung; leer = keine Zeile. */
+  /** Leer = keine Zeile. */
   vatNote: string
-  /** Titel der Preisliste mit den Mengenstaffeln (wird per Titel gesucht!). */
+  /** Die Liste wird per Titel gesucht! */
   priceListTitle: string
   /** Header, in dem die Storefront die Besucher-IP mitgibt. */
   clientIpHeader: string
 }
 
-/** Bisheriger Header von jibbit; wird immer zusätzlich akzeptiert. */
+/** Wird immer zusätzlich akzeptiert. */
 export const LEGACY_CLIENT_IP_HEADER = "x-jibbit-client-ip"
 export const DEFAULT_CLIENT_IP_HEADER = "x-client-ip"
 
-/** Die Werte, auf die sich der laufende jibbit-Server heute verlässt. */
 export const JIBBIT_DEFAULTS = {
   storeName: "jibbit",
   contactEmail: "info@jibbit.ch",

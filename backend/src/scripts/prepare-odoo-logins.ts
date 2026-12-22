@@ -16,65 +16,13 @@ import {
 import { applyHint, parseScriptArgs, resolveRunMode } from "./script-args"
 
 /**
- * Aus Odoo übernommene Kundinnen und Kunden anmeldefähig machen.
- *
- * ─── WOFÜR DAS DA IST ─────────────────────────────────────────────────────
- *
- * Der Kundenimport selbst passiert anderswo (Odoo-Export, eigener Strang). Er
- * legt `customer`-Datensätze an, mehr nicht. Was fehlt, ist alles, was mit
- * Anmeldung zu tun hat — und ohne diesen Schritt sind die importierten Konten
- * unbrauchbar, ohne dass es irgendwo auffällt:
- *
- *   Odoo hasht Passwörter mit PBKDF2-SHA512, Medusas `emailpass` mit scrypt.
- *   Ein Hash lässt sich nicht in den anderen umrechnen. Alle müssen einmalig
- *   ein neues Passwort setzen — und genau das geht nicht: der Reset-Ablauf
- *   setzt eine `provider_identity` voraus, die ein reiner Kundenimport nicht
- *   anlegt. `generateResetPasswordTokenWorkflow` wirft dann, die Store-Route
- *   fängt es ab (`throwOnError: false`) und antwortet trotzdem mit 201. Es
- *   sieht aus wie "E-Mail unterwegs" und ist eine Sackgasse.
- *
- * Zweitens: Medusas Unique-Index geht über `(email, has_account)`. Registriert
- * sich ein importierter Kunde stattdessen neu, entsteht eine ZWEITE Zeile mit
- * derselben Adresse — Bestellungen und Adressen bleiben an der ersten hängen.
- * Deshalb übernimmt dieses Script bestehende Datensätze, statt neue anzulegen.
- * Die Entscheidungstabelle dazu steht in `src/lib/odoo-login-claim.ts`.
- *
- * ─── ABLAUF AM UMZUGSTAG ──────────────────────────────────────────────────
- *
- *   1. Kunden importieren (anderer Strang).
- *   2. Dieses Script OHNE `invite` laufen lassen und die Zusammenfassung
- *      prüfen — vor allem die Zeile "Konflikte".
- *   3. Erst dann mit `invite` laufen lassen. Dann bekommen alle die
- *      "Passwort setzen"-E-Mail, ohne vorher an einer Anmeldung zu scheitern.
- *
- * Das Script ist wiederholbar: was schon anmeldefähig ist, wird übersprungen.
- *
- * ─── EINGABE ──────────────────────────────────────────────────────────────
- *
- * JSON-Array (oder `{ "customers": [...] }`):
- *
- *   [{ "email": "a@b.ch", "first_name": "Anna", "last_name": "Muster",
- *      "phone": "+41 79 000 00 00", "odoo_partner_id": 1234 }]
- *
- * Ohne Datei nimmt das Script ALLE Kunden mit `metadata.imported_from = "odoo"`
- * aus der Datenbank — der Normalfall, wenn der Import schon gelaufen ist.
- *
- * ─── AUFRUF ───────────────────────────────────────────────────────────────
- *
- * PROBELAUF IST DER NORMALFALL — ohne das Wort `schreiben` wird nur gezählt,
- * keine Anmeldung angelegt und keine Einladung verschickt:
- *
- *   npx medusa exec ./src/scripts/prepare-odoo-logins.ts
- *   npx medusa exec ./src/scripts/prepare-odoo-logins.ts kunden.json
- *
- * Anwenden — `schreiben` als ERSTES Argument gleich nach dem Script-Pfad:
- *
- *   npx medusa exec ./src/scripts/prepare-odoo-logins.ts schreiben
- *   npx medusa exec ./src/scripts/prepare-odoo-logins.ts schreiben invite
- *
- * `dry-run` bleibt als ausdrücklicher Probelauf erlaubt (ohne Wirkung).
- * Argumente ohne Bindestrich — siehe die Erklärung in script-args.ts.
- * Unbekannte oder vertippte Argumente brechen den Lauf ab.
+ * Macht aus Odoo importierte Kunden anmeldefähig: Ohne `provider_identity` antwortet «Passwort
+ * vergessen» mit 201, verschickt aber nie eine Mail. Regeln: src/lib/odoo-login-claim.ts, Ablauf:
+ * docs/odoo-datenmigration.md
+ *   npx medusa exec ./src/scripts/prepare-odoo-logins.ts schreiben [kunden.json] [invite]
+ * Ohne `schreiben` ein Probelauf, siehe script-args.ts. Ohne Datei gelten alle importierten Kunden
+ * aus der Datenbank. Vor `invite` zuerst ohne laufen lassen und die Zeile «Konflikte» prüfen.
+ * Wiederholbar.
  */
 
 interface OdooCustomer {
@@ -96,9 +44,8 @@ function odooId(row: OdooCustomer): string | null {
 }
 
 /**
- * Nur die Felder, die der Shop wirklich braucht. Odoo-Kontakte tragen oft
- * Umsatzzahlen, Verkaufsnotizen und Geburtsdaten mit sich — nichts davon
- * gehört nach DSG in einen Webshop, der es nie verwendet.
+ * Nur die Felder, die der Shop braucht (DSG): Odoo-Kontakte tragen oft Umsätze, Notizen und
+ * Geburtsdaten.
  */
 function toCustomerData(row: OdooCustomer) {
   const id = odooId(row)
@@ -109,9 +56,8 @@ function toCustomerData(row: OdooCustomer) {
     phone: row.phone?.trim() || undefined,
     company_name: row.company_name?.trim() || undefined,
     metadata: {
-      // `source` ist der Schluessel, den scripts/import-customers.ts setzt;
-      // `imported_from` bleibt als zweiter Marker stehen, damit beide
-      // Importwege dieselben Filter treffen.
+      // `source` setzt auch import-customers.ts. Beide Marker, damit beide Importwege dieselben
+      // Filter treffen.
       source: "odoo",
       imported_from: "odoo",
       ...(id ? { odoo_partner_id: id } : {}),
@@ -120,10 +66,8 @@ function toCustomerData(row: OdooCustomer) {
 }
 
 /**
- * 32 Byte aus dem CSPRNG. Wird gehasht abgelegt und danach vergessen: es gibt
- * keinen Ort, an dem dieses Passwort im Klartext existiert. Es ist
- * ausschliesslich dazu da, dass überhaupt eine Provider-Identität existiert —
- * ohne sie gibt es keinen Reset-Link.
+ * Wird gehasht abgelegt und vergessen, es existiert nirgends im Klartext. Es braucht ihn nur, damit
+ * es eine Provider-Identität und damit einen Reset-Link gibt.
  */
 function unguessablePassword(): string {
   return randomBytes(32).toString("base64url")
@@ -133,7 +77,6 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const parsed = parseScriptArgs(args)
 
-  // Modus und Argumente ZUERST — ohne `schreiben` bleibt alles ein Probelauf.
   const mode = resolveRunMode(parsed, { flags: ["invite"], file: ".json" }, logger)
   if (!mode) {
     return
@@ -153,7 +96,6 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
       ? raw
       : ((raw as { customers?: OdooCustomer[] })?.customers ?? [])
   } else {
-    // Kein File: die bereits importierten Kunden aus der Datenbank nehmen.
     const alle = await customerService.listCustomers({}, { take: 100000 })
     rows = alle
       .filter((c) => isOdooImport(c.metadata as Record<string, unknown> | null))
@@ -181,13 +123,11 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
   let ungueltig = 0
   const anmeldefaehig: string[] = []
 
-  // Bewusst sequenziell: der emailpass-Provider hasht mit scrypt bei
-  // logN: 15. Das kostet pro Datensatz spürbar CPU und RAM; parallel bringt
-  // das den Node-Prozess auf der 2-GB-VPS um.
+  // Bewusst sequenziell: scrypt mit logN 15 kostet viel CPU und RAM; parallel überlebt der Prozess
+  // auf der kleinen VPS das nicht.
   for (const row of rows) {
     const email = row.email?.trim().toLowerCase()
     if (!email || !EMAIL_RE.test(email)) {
-      // Ohne Adresse gibt es weder Anmeldung noch Reset-Link.
       ungueltig++
       continue
     }
@@ -199,10 +139,9 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
       )
       const id = odooId(row)
 
-      // `has_account = true` heisst: hier hat sich jemand selbst registriert.
+      // `has_account = true`: Hier hat sich jemand selbst registriert.
       const registered = byEmail.find((c) => c.has_account) ?? null
-      // Der importierte Datensatz — bevorzugt über die Odoo-ID, sonst über die
-      // Adresse ohne Konto.
+      // Bevorzugt über die Odoo-ID, sonst über die Adresse ohne Konto.
       const imported =
         (id
           ? byEmail.find(
@@ -242,7 +181,7 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
       counts[decision.action]++
 
       if (decision.action === "conflict") {
-        // Ohne Adresse im Log — die Odoo-ID genügt, um den Fall zu finden.
+        // Keine Adresse im Log, die Odoo-ID genügt.
         logger.warn(
           `[odoo] Konflikt: zwei Kundendatensätze zur selben Adresse (odoo_partner_id=${
             id ?? "?"
@@ -289,17 +228,10 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
         })
 
         if (decision.setHasAccount) {
-          // `has_account` ist ein echtes Feld des Customer-Models, steht aber
-          // nicht in `UpdateCustomerDTO` — Medusa gibt es öffentlich nicht zum
-          // Ändern frei. Deshalb dieser eng gefasste Umweg um die Typen und
-          // deshalb im try: das Flag ist Kosmetik für Admin und Unique-Index,
-          // anmeldefähig ist das Konto auch ohne. Ein Fehler hier darf den
-          // Umzug nicht anhalten.
-          //
-          // Der Aufruf bleibt eine Methodenausführung am Service. Die Methode
-          // in eine Variable zu ziehen und dann aufzurufen scheitert zur
-          // Laufzeit mit "Cannot read properties of undefined (reading
-          // 'baseRepository_')" — MedusaService braucht sein `this`.
+          // `has_account` steht nicht in `UpdateCustomerDTO`, daher der Umweg um die Typen. Das
+          // Konto ist auch ohne das Flag anmeldefähig, ein Fehler darf den Umzug also nicht
+          // anhalten.
+          // Die Methode nicht in eine Variable ziehen: MedusaService braucht sein `this`.
           try {
             await (
               customerService as unknown as {
@@ -336,8 +268,7 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
       })
       anmeldefaehig.push(email)
     } catch (err) {
-      // Ohne Adresse im Log: eine fehlgeschlagene Zeile ist ein
-      // Betriebsfehler, kein Grund, Personendaten dauerhaft abzulegen.
+      // Keine Adresse im Log.
       failed++
       logger.error(
         `[odoo] Datensatz fehlgeschlagen: ${
@@ -366,8 +297,8 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
   }
 
   if (invite && anmeldefaehig.length && !dryRun) {
-    // Erst nach dem Durchlauf, damit ein Abbruch mittendrin keine E-Mails für
-    // Konten erzeugt, die es am Ende gar nicht gibt.
+    // Erst nach dem Durchlauf, damit ein Abbruch keine E-Mails für Konten erzeugt, die es nicht
+    // gibt.
     const config = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)
     for (const email of anmeldefaehig) {
       await generateResetPasswordTokenWorkflow(container).run({
@@ -380,11 +311,8 @@ export default async function prepareOdooLogins({ container, args }: ExecArgs) {
         throwOnError: false,
       })
     }
-    // ACHTUNG: das Reset-Token gilt 15 Minuten. Wer 2000 Einladungen auf
-    // einmal verschickt, verschickt 2000 Links, die eine Viertelstunde später
-    // alle tot sind. Verkraftbar — auf der Anmeldeseite fordert man einen
-    // neuen an —, aber es gehört in den Text der E-Mail und ins Wissen des
-    // Supports. Die E-Mail sagt es (siehe lib/password-reset-email.ts).
+    // Das Token gilt 15 Minuten. Wer später klickt, muss auf der Anmeldeseite einen neuen Link
+    // anfordern; die Mail sagt das (lib/password-reset-email.ts).
     logger.info(
       `[odoo] ${anmeldefaehig.length} Einladungen zum Passwortsetzen angestossen.`,
     )

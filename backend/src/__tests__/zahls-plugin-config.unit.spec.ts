@@ -1,12 +1,6 @@
 /**
- * Konfigurationslogik für das zahls.ch-Plugin (src/lib/zahls-plugin.ts):
- * wann gilt es als konfiguriert, welche Optionen bekommt der Provider.
- *
- * Der kritische Fall ist das HALB gefüllte .env: das Plugin wirft in
- * validateOptions bei jedem fehlenden Pflichtwert, und zwar beim Laden des
- * Payment-Moduls — der Shop käme gar nicht hoch. medusa-config.ts
- * registriert den Provider deshalb nur, wenn isZahlsPluginConfigured()
- * true liefert. Diese Tests sichern genau diese Weiche.
+ * Der kritische Fall ist die halb gefüllte .env: Das Plugin wirft beim Laden, der Shop käme gar
+ * nicht hoch.
  */
 
 import {
@@ -65,12 +59,7 @@ describe("missingZahlsPluginEnv", () => {
   })
 })
 
-/**
- * Der Fall, der wochenlang unbemerkt blieb: die .env auf dem Server trug
- * nach dem Umstieg aufs offizielle Plugin (6385a4f, 03.09.2026) noch
- * ZAHLS_API_SECRET statt ZAHLS_API_KEY. Der Shop lief, registrierte den
- * Provider aber nie — jede Zahlung endete in 500 unknown_error.
- */
+/** Regression: Mit dem alten Namen in der .env lief der Shop, aber jede Zahlung endete mit 500. */
 describe("zahlsEnvHinweise / veralteteZahlsEnvNamen", () => {
   it("alter Name gesetzt, neuer fehlt → Hinweis mit Umbenennung, und der Name gilt als veraltet", () => {
     const env = {
@@ -83,7 +72,6 @@ describe("zahlsEnvHinweise / veralteteZahlsEnvNamen", () => {
     expect(hinweise[0]).toContain("ZAHLS_API_SECRET wurde am 03.09.2026 in ZAHLS_API_KEY umbenannt")
     expect(hinweise[0]).toContain("gleicher Wert")
     expect(veralteteZahlsEnvNamen(env)).toEqual(["ZAHLS_API_SECRET"])
-    // Und unabhängig davon: der Provider gilt weiterhin als nicht konfiguriert.
     expect(isZahlsPluginConfigured(env)).toBe(false)
     expect(missingZahlsPluginEnv(env)).toEqual(["ZAHLS_API_KEY"])
   })
@@ -149,7 +137,7 @@ describe("zahlsEnvHinweise / veralteteZahlsEnvNamen", () => {
       PAYREXX_API_BASE_URL: "https://api.payrexx.com/v1.0/",
       PAYREXX_ENABLED_PSPS: "3",
     }
-    // Reste ohne Funktion dürfen den Start in Produktion NICHT abbrechen.
+    // Reste ohne Funktion dürfen den Start in Produktion nicht abbrechen.
     expect(veralteteZahlsEnvNamen(env)).toEqual([])
     const hinweise = zahlsEnvHinweise(env)
     expect(hinweise.map((h) => h.split(" ")[0])).toEqual([

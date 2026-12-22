@@ -1,14 +1,6 @@
 /**
- * Erreichbarkeitsprüfung der Webhook-Adresse des zahls.ch-Plugins.
- *
- * zahls.ch prüft eine eingetragene Webhook-Adresse mit einem GET, bevor es
- * sie annimmt. Das Plugin nutzt Medusas eingebaute Route
- * POST /hooks/payment/zahls_zahls — die kennt kein GET, und genau daran ist
- * die Einrichtung schon einmal gescheitert («nicht gültig»). Die statische
- * GET-Route in src/api/hooks/payment/zahls_zahls/route.ts schliesst die
- * Lücke; dieser Test hält fest, dass sie 200 antwortet und dabei nichts
- * über den Zustand des Systems verrät (öffentliche, unauthentifizierte
- * Adresse).
+ * zahls.ch prüft die Webhook-Adresse mit einem GET, bevor es sie annimmt. Die Antwort darf nichts
+ * über das System verraten, die Adresse ist öffentlich.
  */
 
 import { GET } from "../api/hooks/payment/zahls_zahls/route"

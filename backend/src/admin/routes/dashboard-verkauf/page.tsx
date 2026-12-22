@@ -1,15 +1,8 @@
 /**
- * Admin-Seite «Verkauf» — Dashboard nach dem Vorbild des alten Odoo-Dashboards
- * (Daten: GET /admin/dashboard/verkauf, nur lesend).
- *
- * Es zählen nur BEZAHLTE Bestellungen (Zahlung erfasst, nicht storniert);
- * Details in src/lib/dashboard-verkauf.ts und docs/admin-dashboard.md.
- * Der Zeitraum steht in der URL (?zeitraum=30 oder ?zeitraum=eigen&von=&bis=),
- * damit er sich per Link teilen und neu laden lässt.
- *
- * Diagramm: eigenes SVG, ohne zusätzliche Abhängigkeit (recharts ist im
- * Backend nicht installiert und gehört nicht zu den Admin-Paketen, die
- * Erweiterungen nutzen dürfen).
+ * Es zählen nur bezahlte Bestellungen, siehe docs/admin-dashboard.md. Der Zeitraum steht in der
+ * URL, damit er sich per Link teilen lässt.
+ * Diagramm als eigenes SVG: recharts gehört nicht zu den Paketen, die Admin-Erweiterungen nutzen
+ * dürfen.
  */
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ChartBar } from "@medusajs/icons"
@@ -19,8 +12,6 @@ import { Link, useSearchParams } from "react-router-dom"
 
 import type { DashboardAntwort, Monat, TopProdukt } from "../../../lib/dashboard-verkauf"
 import { sdk } from "../../lib/sdk"
-
-// ------------------------------------------------------------- Zeitraum
 
 const VOREINSTELLUNGEN = [
   { wert: "jahr", label: "Seit Jahresbeginn" },
@@ -38,13 +29,13 @@ function datumString(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-/** Von/bis (beide Tage inklusive) für eine Voreinstellung, ab heute gerechnet. */
+/** Beide Tage inklusive. */
 function bereich(wert: string, von: string, bis: string, heute = new Date()) {
   const bisHeute = datumString(heute)
   if (wert === "eigen") return { von, bis }
   if (wert === "jahr") return { von: `${heute.getFullYear()}-01-01`, bis: bisHeute }
   if (wert === "3j") {
-    // Heute vor 3 Jahren + 1 Tag, damit es genau 3 Jahre sind.
+    // Plus 1 Tag, damit es genau 3 Jahre sind.
     const d = new Date(heute.getFullYear() - 3, heute.getMonth(), heute.getDate() + 1)
     return { von: datumString(d), bis: bisHeute }
   }
@@ -52,8 +43,6 @@ function bereich(wert: string, von: string, bis: string, heute = new Date()) {
   const d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - (tage - 1))
   return { von: datumString(d), bis: bisHeute }
 }
-
-// ------------------------------------------------------------ Formatierung
 
 const chf = new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" })
 const zahl = new Intl.NumberFormat("de-CH", { maximumFractionDigits: 2 })
@@ -73,8 +62,6 @@ function monatLabel(schluessel: string, lang = false) {
 function datum(iso: string) {
   return new Date(iso).toLocaleDateString("de-CH", { dateStyle: "medium" })
 }
-
-// ---------------------------------------------------------------- Bausteine
 
 function Veraenderung({ prozent }: { prozent: number | null }) {
   if (prozent === null) {
@@ -112,7 +99,6 @@ function Kachel(props: {
   )
 }
 
-/** Balkendiagramm Umsatz pro Monat — reines SVG, Werte als Tooltip (title). */
 function MonatsDiagramm({ monate }: { monate: Monat[] }) {
   const B = 800
   const H = 220
@@ -123,7 +109,6 @@ function MonatsDiagramm({ monate }: { monate: Monat[] }) {
   const platz = (B - links) / monate.length
   const balken = Math.min(56, platz * 0.7)
   const hoehe = H - unten - oben
-  // Beschriftung ausdünnen, wenn es viele Monate sind.
   const takt = Math.ceil(monate.length / 12)
 
   return (
@@ -158,7 +143,7 @@ function MonatsDiagramm({ monate }: { monate: Monat[] }) {
               rx={2}
               style={{ fill: "var(--bg-interactive)" }}
             />
-            {/* unsichtbare, volle Trefferfläche, damit auch kleine Balken Tooltips zeigen */}
+            {/* Unsichtbare, volle Trefferfläche, damit auch kleine Balken Tooltips zeigen */}
             <rect x={x} y={oben} width={balken} height={hoehe} fill="transparent" />
             {m.umsatz > 0 && monate.length <= 12 ? (
               <text
@@ -226,8 +211,6 @@ function ProduktTabelle(props: { titel: string; zeilen: TopProdukt[]; nachMenge?
     </div>
   )
 }
-
-// ------------------------------------------------------------------- Seite
 
 const VerkaufSeite = () => {
   const [params, setParams] = useSearchParams()

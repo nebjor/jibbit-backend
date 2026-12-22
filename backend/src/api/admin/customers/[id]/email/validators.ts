@@ -1,8 +1,7 @@
 import { z } from "@medusajs/framework/zod"
 
 /**
- * Die Adresse wird hier nur grob begrenzt; normalisiert und geprüft wird sie
- * in src/lib/kunden-email.ts, damit die Fehlermeldung deutsch ist.
+ * Nur grob begrenzt; geprüft wird in src/lib/kunden-email.ts, damit die Fehlermeldung deutsch ist.
  */
 export const PostKundenEmailSchema = z.object({
   email: z.string().max(320),

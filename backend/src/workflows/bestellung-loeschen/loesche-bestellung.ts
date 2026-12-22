@@ -16,15 +16,9 @@ import { LoescheBestellungInput, planeBestellungLoeschenStep } from "./steps/pla
 import { stornierLieferungenStep } from "./steps/storniere-lieferungen"
 
 /**
- * Löscht eine Bestellung (weich) und räumt vorher auf. Regeln und Gründe:
- * src/lib/bestellung-loeschen.ts, docs/bestellungen-loeschen.md.
- *
- * Reihenfolge: prüfen (wirft, bevor etwas geschrieben ist) → offene
- * Lieferungen stornieren → versandte Ware optional ins Lager → Reservierungen
- * löschen → offene Zahlungen abbrechen → optional zurückerstatten → löschen.
- * Das Zurückerstatten steht bewusst spät: es geschieht beim Zahlungsanbieter
- * und ist nicht rückholbar, scheitert aber am ehesten. Scheitert es, rollen
- * Lagerbuchung und Reservierungen zurück.
+ * Regeln: src/lib/bestellung-loeschen.ts, docs/bestellungen-loeschen.md
+ * Das Zurückerstatten steht bewusst spät: Es ist nicht rückholbar, scheitert aber am ehesten.
+ * Scheitert es, rollen Lagerbuchung und Reservierungen zurück.
  */
 export const loescheBestellungWorkflow = createWorkflow(
   "loesche-bestellung",

@@ -1,10 +1,6 @@
 /**
- * «Bestellung endgültig löschen» (src/lib/bestellung-loeschen.ts).
- *
- * Geprüft wird die Entscheidung — welche Schritte für welchen Bestellzustand
- * gelten — und die Abbildung der Rohdaten. Nicht geprüft: Medusas eigene
- * Workflows (Lieferung stornieren, Rückerstattung); die laufen nur gegen eine
- * echte Datenbank. Alle Daten sind erfunden.
+ * Medusas eigene Workflows sind hier nicht geprüft, sie laufen nur gegen eine echte Datenbank. Alle
+ * Daten sind erfunden.
  */
 
 import { asValue } from "@medusajs/framework/awilix"

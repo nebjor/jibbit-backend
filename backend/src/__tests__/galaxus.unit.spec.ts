@@ -1,8 +1,3 @@
-/**
- * Galaxus-Anbindung — CSV-Erzeugung, GTIN-Prüfung, Bereitschaft und
- * Export-Aufbau. Alles reine Funktionen, keine Datenbank nötig.
- */
-
 import {
   buildGalaxusExport,
   csvCell,
@@ -12,8 +7,6 @@ import {
   toCsv,
   VariantSnapshot,
 } from "../scripts/galaxus-common"
-
-// ─── GTIN ───────────────────────────────────────────────────────
 
 describe("isValidGtin", () => {
   it("akzeptiert 8 bis 14 Ziffern", () => {
@@ -33,8 +26,6 @@ describe("isValidGtin", () => {
     expect(isValidGtin(4012345678901)).toBe(false) // Zahl statt String
   })
 })
-
-// ─── CSV ────────────────────────────────────────────────────────
 
 describe("csvCell / toCsv", () => {
   it("setzt Text in Anführungszeichen — auch mit Semikolon darin", () => {
@@ -79,14 +70,12 @@ describe("csvCell / toCsv", () => {
       ["ProviderKey", "LongDescription_de"],
       [{ ProviderKey: "SKU-1", LongDescription_de: "Absatz 1.\n\nAbsatz 2." }]
     )
-    // Der Umbruch bleibt INNERHALB der Anführungszeichen erhalten.
+    // Der Umbruch bleibt innerhalb der Anführungszeichen erhalten.
     expect(csv).toBe(
       'ProviderKey;LongDescription_de\r\n"SKU-1";"Absatz 1.\r\n\r\nAbsatz 2."\r\n'
     )
   })
 })
-
-// ─── Bereitschaft ───────────────────────────────────────────────
 
 function vollstaendig(over: Partial<VariantSnapshot> = {}): VariantSnapshot {
   return {
@@ -156,8 +145,6 @@ describe("fehlendeFelder", () => {
     ])
   })
 })
-
-// ─── Export ─────────────────────────────────────────────────────
 
 describe("buildGalaxusExport", () => {
   it("exportiert eine vollständige Variante in alle vier Dateien", () => {

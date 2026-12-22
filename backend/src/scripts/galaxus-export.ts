@@ -1,32 +1,9 @@
 /**
- * Galaxus-Exporte — erzeugt die CSV-Dateien für das Händlerprogramm aus den
- * ECHTEN Medusa-Daten (Preise, Bestände, Bilder stehen in der Datenbank):
- *
- *   ProductData_<provider>.csv        Stammdaten inkl. Bild-URLs
- *                                     (Datenaufteilung Option 2 des Handbuchs:
- *                                     Stammdaten + Medien in einer Datei)
- *   PriceData_<provider>.csv          Preise
- *   StockData_<provider>.csv          Verfügbarkeit (= Assortment-File)
- *   SpecificationData_<provider>.csv  Eigenschaften
- *
- *   cd backend
- *   npx medusa exec ./src/scripts/galaxus-export.ts
+ * Erzeugt die CSV-Dateien für das Händlerprogramm von Galaxus aus den Daten in Medusa.
  *   npx medusa exec ./src/scripts/galaxus-export.ts out=../export/galaxus provider=jibbit
- *
- * Argumente OHNE Bindestrich-Präfix — `medusa exec` lehnt unbekannte
- * Optionen ab, siehe script-args.ts.
- *
- *   out=<verzeichnis>  Zielverzeichnis, Default ../export/galaxus
- *   provider=<name>    Namensteil der Dateien, Default jibbit
- *   mit-luecken        auch unvollständige Varianten aufnehmen (leere
- *                      Pflichtzellen) — nur zum Sichten, nicht hochladen!
- *
- * Varianten, denen Pflichtangaben fehlen (allen voran die GTIN/EAN), werden
- * NICHT stillschweigend weggelassen: jede wird hier mit Begründung gemeldet
- * und steht im Bereitschaftsbericht (galaxus-report.ts).
- *
- * Es gibt bewusst KEINEN FTP-Upload: die Zugangsdaten vergibt Galaxus erst
- * nach der Aufnahme als Händler. Die Dateien landen im Dateisystem.
+ * `mit-luecken` nimmt auch unvollständige Varianten auf, nur zum Sichten, nicht hochladen!
+ * Varianten ohne Pflichtangaben (vor allem GTIN/EAN) werden mit Begründung gemeldet.
+ * Bewusst kein FTP-Upload: Die Zugangsdaten vergibt Galaxus erst nach der Aufnahme als Händler.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs"

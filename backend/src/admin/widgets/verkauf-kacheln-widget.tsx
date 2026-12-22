@@ -1,7 +1,3 @@
-/**
- * Drei Kennzahlen (letzte 30 Tage, nur bezahlte Bestellungen) über der
- * Bestellliste, mit Link zum Dashboard «Verkauf».
- */
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { Container, Text } from "@medusajs/ui"
 import { useQuery } from "@tanstack/react-query"
@@ -18,7 +14,7 @@ const VerkaufKachelnWidget = () => {
     queryFn: () => sdk.client.fetch<DashboardAntwort>("/admin/dashboard/verkauf"),
   })
 
-  // Bei Fehlern still bleiben: die Bestellliste darunter ist wichtiger.
+  // Still bleiben: Die Bestellliste darunter ist wichtiger.
   if (isError) return null
 
   const kacheln = [

@@ -6,7 +6,6 @@ import { ladePreistabelleDaten, PreistabelleDaten } from "../../../lib/preistabe
 
 export type LadePreistabelleZielInput = Preistabelle & { product_id: string }
 
-/** Prüft die Tabelle und lädt das Produkt. Nur lesend, daher ohne Kompensation. */
 export const ladePreistabelleZielStep = createStep(
   "lade-preistabelle-ziel",
   async (input: LadePreistabelleZielInput, { container }) => {

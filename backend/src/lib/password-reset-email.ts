@@ -1,29 +1,18 @@
 /**
- * Inhalt der Passwort-zurücksetzen-E-Mails für Kundschaft und Admin-Benutzer.
- *
- * ZWEI DINGE, DIE HIER SICHERHEITSRELEVANT SIND
- *
- * 1. Die Basis-URL kommt aus der Umgebung (`STORE_URL` bzw.
- *    `MEDUSA_BACKEND_URL`) und NIEMALS aus einem Request-Header. Ein aus
- *    `Host` gebauter Link liesse einen Angreifer eine echte E-Mail von uns
- *    auslösen, deren Link das Reset-Token an seinen Server liefert.
- *
- * 2. Das Token steht ausschliesslich im gerenderten Text, nicht in `data`
- *    der Notification. `data` persistiert das Notification-Modul in der
- *    Datenbank, `content` nicht.
+ * Sicherheitsrelevant:
+ * 1. Die Basis-URL kommt aus der Umgebung, nie aus einem Request-Header. Ein aus `Host` gebauter
+ *    Link liesse einen Angreifer eine echte Mail auslösen, deren Link das Token an seinen Server
+ *    liefert.
+ * 2. Das Token steht nur im gerenderten Text, nicht in `data`: `data` landet in der Datenbank.
  */
 
 import { grussHtml, grussText } from "./mail-gruss"
 import type { EmailContent } from "./notify"
 import { absoluteUrl, adminUrl, escapeHtml } from "./email-format"
 
-/**
- * Medusas `generateResetPasswordTokenWorkflow` setzt `expiresIn: "15m"` fest —
- * die E-Mail nennt dieselbe Frist, die der Server tatsächlich durchsetzt.
- */
+/** Medusas `generateResetPasswordTokenWorkflow` setzt `expiresIn: "15m"` fest. */
 export const RESET_TOKEN_TTL_MINUTES = 15
 
-/** Pfad der Storefront-Seite, die das Formular zum Neusetzen zeigt. */
 export const RESET_PATH = "/konto/passwort-neu"
 
 /** Route des Admin-Dashboards (`@medusajs/dashboard`, routes/reset-password), liest `?token=`. */
@@ -98,8 +87,8 @@ export interface RenderInput {
 
 export function renderPasswordResetEmail(input: RenderInput): EmailContent {
   const name = input.firstName?.trim()
-  // Der Umzugshinweis steht in JEDER Kunden-Mail: stünde er nur bei migrierten
-  // Konten, verriete die E-Mail selbst die Herkunft aus dem Odoo-Import.
+  // Der Umzugshinweis steht in jeder Kunden-Mail: Nur bei migrierten Konten verriete er die
+  // Herkunft aus dem Odoo-Import.
   return renderResetMail({
     store: input.storeName,
     greeting: name ? `Hallo ${name}` : "Hallo",

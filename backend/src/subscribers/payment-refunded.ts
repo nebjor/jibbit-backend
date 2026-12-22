@@ -11,15 +11,9 @@ import {
 } from "../lib/refund-notification"
 
 /**
- * Mail an die Kundin, wenn im Admin eine Zahlung (teilweise) zurückerstattet
- * wird.
- *
- * `payment.refunded` kommt aus Medusas `refundPaymentWorkflow`; `id` ist die ID
- * der ZAHLUNG. Der Weg zur Bestellung: Zahlung → Payment Collection →
- * Bestellung (Link `order_payment_collection`). Das Stornieren einer Bestellung
- * erstattet über `refundPaymentsWorkflow` und löst dieses Event NICHT aus;
- * dort sagt es die Storno-Mail. Nichts hier darf die Rückerstattung im Admin
- * scheitern lassen.
+ * `id` im Event ist die ID der Zahlung. Der Weg zur Bestellung führt über die Payment Collection.
+ * Das Stornieren einer Bestellung löst dieses Event nicht aus, dort nennt die Storno-Mail den
+ * Betrag. Nichts hier darf die Rückerstattung im Admin scheitern lassen.
  */
 
 type PaymentRefundedEvent = {

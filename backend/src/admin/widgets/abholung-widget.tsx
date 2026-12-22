@@ -1,29 +1,9 @@
 /**
- * Widget «Abholung» auf der Bestelldetailseite, nur bei Abholbestellungen.
- *
- * Bei Abholung im Laden ist der Ablauf: Fulfillment anlegen (schickt die
- * Abholbereit-Mail) → Kundin holt ab → «Wurde abgeholt». Medusa kennt dafür
- * keinen Knopf, weil die Abholung bei uns eine gewöhnliche Shipping Option
- * ist (docs/abholung-im-laden.md); das Dashboard bietet stattdessen
- * «Als versendet markieren» an.
- *
- * Das Widget
- *   - fragt den Server, ob es eine Abholbestellung ist
- *     (GET /admin/orders/:id/abholung, entscheidet mit `resolvePickup`),
- *   - zeigt pro offenem Fulfillment (nicht storniert, nicht abgeholt) den
- *     Knopf «Wurde abgeholt» (POST …/abholung/:fulfillment_id/abgeholt),
- *   - blendet «Als versendet markieren» aus — wie zugestellt-ausblenden über
- *     die übersetzte Beschriftung (`orders.fulfillment.markAsShipped`), weil
- *     der Knopf weder `data-`-Attribut noch eigene Klasse hat. Bricht das
- *     bei einem Medusa-Update, ist der Knopf wieder sichtbar, aber wirkungslos:
- *     Der Server antwortet 403 (src/lib/abholung-schutz.ts),
- *   - zeigt am Fulfillment «Wartet auf Abholung» statt «Wartet auf Versand».
- *     Beide Texte sind Medusas eigene (`orders.fulfillment.status.*`), also in
- *     jeder Dashboard-Sprache übersetzt. Bricht das bei einem Medusa-Update,
- *     steht dort wieder «Wartet auf Versand», sonst ändert sich nichts.
- *
- * Die Liste der Fulfillments kommt aus den Bestelldaten der Seite; nach
- * «Wurde abgeholt» lädt das Dashboard sie über die Query «orders» neu.
+ * Bietet bei Abholbestellungen «Wurde abgeholt» an, blendet «Als versendet markieren» aus und zeigt
+ * «Wartet auf Abholung» statt «Wartet auf Versand». Ablauf: docs/abholung-im-laden.md
+ * Der Knopf hat weder `data-`-Attribut noch eigene Klasse, darum wird er über Medusas übersetzte
+ * Beschriftung gefunden. Bricht das bei einem Update, ist er wieder sichtbar, aber wirkungslos: Der
+ * Server antwortet 403 (src/lib/abholung-schutz.ts).
  */
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { DetailWidgetProps, HttpTypes } from "@medusajs/framework/types"
@@ -47,7 +27,6 @@ const datum = (wert: string | Date | null | undefined) =>
     ? new Date(wert).toLocaleString("de-CH", { dateStyle: "medium", timeStyle: "short" })
     : ""
 
-/** Versteckt «Als versendet markieren», solange `aktiv`; räumt beim Verlassen auf. */
 const useVersendetAusblenden = (aktiv: boolean) => {
   const { t, i18n } = useTranslation()
 
@@ -62,8 +41,8 @@ const useVersendetAusblenden = (aktiv: boolean) => {
         if ((knopf.textContent?.trim() ?? "") !== beschriftung) return
         knopf.style.display = "none"
         knopf.setAttribute(MARKE, "")
-        // Leere Fusszeile der Karte (grauer Balken) mit ausblenden — auch wenn
-        // der andere Knopf darin schon von zugestellt-ausblenden versteckt ist.
+        // Leere Fusszeile der Karte (grauer Balken) mit ausblenden, auch wenn zugestellt-ausblenden
+        // den anderen Knopf darin versteckt hat.
         const leiste = knopf.parentElement
         if (
           leiste &&
@@ -81,8 +60,8 @@ const useVersendetAusblenden = (aktiv: boolean) => {
     beobachter.observe(document.body, { childList: true, subtree: true })
     return () => {
       beobachter.disconnect()
-      // Navigiert das Dashboard zu einer Versandbestellung, darf nichts
-      // versteckt bleiben, falls es Elemente wiederverwendet.
+      // Bei einer Versandbestellung darf nichts versteckt bleiben, falls das Dashboard Elemente
+      // wiederverwendet.
       document.querySelectorAll<HTMLElement>(`[${MARKE}]`).forEach((el) => {
         el.style.display = ""
         el.removeAttribute(MARKE)
@@ -92,9 +71,8 @@ const useVersendetAusblenden = (aktiv: boolean) => {
 }
 
 /**
- * Schreibt den Status «Wartet auf Versand» in «Wartet auf Abholung» um, solange
- * `aktiv`. Geändert wird nur der Inhalt des Textknotens, nie der Knoten selbst:
- * So kann React ihn weiter aktualisieren (z. B. auf «Geliefert»).
+ * Ändert nur den Inhalt des Textknotens, nie den Knoten selbst: So kann React ihn weiter
+ * aktualisieren.
  */
 const useStatusAbholung = (aktiv: boolean) => {
   const { t, i18n } = useTranslation()
@@ -142,8 +120,7 @@ const AbholungWidget = ({ data: order }: DetailWidgetProps<HttpTypes.AdminOrder>
   useVersendetAusblenden(abholung)
   useStatusAbholung(abholung)
 
-  // Versandbestellung oder (noch) unbekannt: nichts zeigen. Schlägt die
-  // Abfrage fehl, bleibt das Dashboard wie es ist; der Server sperrt trotzdem.
+  // Schlägt die Abfrage fehl, bleibt das Dashboard, wie es ist; der Server sperrt trotzdem.
   if (!abholung) return null
 
   const alle = order.fulfillments ?? []
@@ -195,7 +172,7 @@ const AbholZeile = ({
         method: "POST",
       }),
     onSuccess: () => {
-      // Lädt auch die Bestellung der Detailseite neu (Status des Fulfillments).
+      // Lädt auch die Bestellung der Detailseite neu.
       queryClient.invalidateQueries({ queryKey: ["orders"] })
       toast.success(`Erfüllung #${nummer} als abgeholt markiert`)
     },

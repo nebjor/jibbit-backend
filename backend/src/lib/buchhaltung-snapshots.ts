@@ -1,16 +1,7 @@
 /**
- * Stichtags-Schnappschüsse des Lagerbestands (JSON-Dateien).
- *
- * Warum Dateien und keine Datenbanktabelle: das Repo hat kein eigenes
- * Datenmodul mit Migrationen (nur Provider unter src/modules/). Ein neues
- * Modul samt Migration wäre für ein paar Dateien pro Jahr unverhältnismässig.
- *
- * Ablage: BUCHHALTUNG_DIR (docker-compose: /app/buchhaltung, eigenes Volume
- * «medusa_buchhaltung»), sonst <cwd>/buchhaltung. NICHT unter /app/static:
- * dieses Verzeichnis liefert Medusa öffentlich aus (Produktbilder) — die
- * Schnappschüsse enthalten Einstandspreise.
- * Dateien werden nie überschrieben oder gelöscht (Name enthält Zeitstempel,
- * Schreiben mit Flag «wx»).
+ * Ablage in BUCHHALTUNG_DIR (eigenes Volume), nie unter /app/static: Das liefert Medusa öffentlich
+ * aus, und die Schnappschüsse enthalten Einstandspreise. Dateien werden nie überschrieben oder
+ * gelöscht.
  */
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -19,7 +10,7 @@ import type { LagerPosition, LagerSumme } from "./buchhaltung"
 
 export const SNAPSHOT_VERSION = 1
 const UNTERORDNER = "lagerbestand"
-/** Erlaubte Snapshot-IDs (= Dateiname ohne .json); verhindert Pfadtricks. */
+/** Verhindert Pfadtricks. */
 export const SNAPSHOT_ID = /^bestand-\d{4}-\d{2}-\d{2}-\d{6}$/
 
 export type SnapshotPosition = Pick<
@@ -30,7 +21,6 @@ export type SnapshotPosition = Pick<
 export type Snapshot = {
   version: number
   id: string
-  /** Stichtag (Datum des Speicherns, Zürcher Zeit). */
   stichtag: string
   erstellt_am: string
   erstellt_von: string | null
@@ -48,7 +38,7 @@ export function snapshotVerzeichnis(env: NodeJS.ProcessEnv = process.env): strin
   return join(env.BUCHHALTUNG_DIR || join(process.cwd(), "buchhaltung"), UNTERORDNER)
 }
 
-/** ID aus Zeitpunkt (UTC) und Stichtag: bestand-2026-12-31-235959. */
+/** bestand-2026-12-31-235959; Zeitpunkt in UTC. */
 export function snapshotId(stichtag: string, jetzt: Date): string {
   const p = (n: number) => String(n).padStart(2, "0")
   const zeit = `${p(jetzt.getUTCHours())}${p(jetzt.getUTCMinutes())}${p(jetzt.getUTCSeconds())}`
@@ -82,7 +72,7 @@ export function baueSnapshot(
   }
 }
 
-/** Schreibt den Schnappschuss (atomar über temporäre Datei, nie überschreibend). */
+/** Atomar über eine temporäre Datei, nie überschreibend. */
 export async function speichereSnapshot(dir: string, snapshot: Snapshot): Promise<void> {
   if (!SNAPSHOT_ID.test(snapshot.id)) throw new Error("Ungültige Snapshot-ID")
   await mkdir(dir, { recursive: true })
@@ -101,7 +91,7 @@ export async function speichereSnapshot(dir: string, snapshot: Snapshot): Promis
     if (existiert) throw new Error("Schnappschuss existiert bereits")
     await rename(temp, ziel)
   } catch (e) {
-    await rm(temp, { force: true }) // nur die eigene temporäre Datei
+    await rm(temp, { force: true })
     throw e
   }
 }
@@ -118,7 +108,7 @@ function meta(s: Snapshot): SnapshotMeta {
   }
 }
 
-/** Liest einen Schnappschuss; null, wenn ID ungültig oder Datei fehlt/defekt. */
+/** null, wenn die ID ungültig ist oder die Datei fehlt oder defekt ist. */
 export async function ladeSnapshot(dir: string, id: string): Promise<Snapshot | null> {
   if (!SNAPSHOT_ID.test(id)) return null
   try {
@@ -129,7 +119,7 @@ export async function ladeSnapshot(dir: string, id: string): Promise<Snapshot | 
   }
 }
 
-/** Alle Schnappschüsse, neueste zuerst. Defekte Dateien werden übersprungen. */
+/** Neueste zuerst. Defekte Dateien werden übersprungen. */
 export async function listeSnapshots(dir: string): Promise<SnapshotMeta[]> {
   let namen: string[]
   try {

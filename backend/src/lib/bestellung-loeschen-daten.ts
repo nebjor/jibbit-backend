@@ -1,8 +1,5 @@
 /**
- * Lesen und Schreiben für «Bestellung endgültig löschen». Regeln: siehe
- * `bestellung-loeschen.ts`; hier steht, was einen Container braucht.
- * `query.graph` blendet weich gelöschte Zeilen standardmässig aus — dasselbe
- * gilt für Dashboard und Buchhaltung, die ebenfalls `query.graph` nutzen.
+ * `query.graph` blendet weich gelöschte Zeilen aus; dasselbe gilt für Dashboard und Buchhaltung.
  */
 
 import type { MedusaContainer } from "@medusajs/framework/types"
@@ -60,7 +57,7 @@ export type BestellRohdaten = {
     | null
 }
 
-/** Beträge kommen je nach Quelle als Zahl, Text oder BigNumber-Objekt. */
+/** Zahl, Text oder BigNumber-Objekt. */
 const zahl = (v: unknown): number => {
   const roh = typeof v === "object" && v !== null && "value" in v ? (v as { value: unknown }).value : v
   const n = Number(roh)
@@ -109,7 +106,6 @@ export async function ladeBestellLage(
   return bestellLageAusRohdaten(o)
 }
 
-/** Weiches Löschen samt Wiederherstellung (für das Zurückrollen). */
 export async function loescheBestellungWeich(container: MedusaContainer, orderId: string) {
   await container.resolve(Modules.ORDER).softDeleteOrders([orderId])
 }

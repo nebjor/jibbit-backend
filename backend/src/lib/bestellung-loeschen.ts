@@ -1,27 +1,12 @@
 /**
- * «Bestellung endgültig löschen» — reine Entscheidungslogik, ohne Datenbank.
- *
- * Medusas «Stornieren» geht bei einer Bestellung mit versandter Lieferung
- * nicht («All fulfillments must be canceled before canceling an order»), und
- * eine versandte Lieferung lässt sich nicht stornieren. Für Testbestellungen
- * braucht der Shop-Inhaber trotzdem einen Weg. Dieser Weg ist bewusst NICHT
- * `cancelOrderWorkflow`, denn der erstattet erfasste Zahlungen immer
- * (Rückerstattung lässt sich dort nicht abwählen) und bricht bei einer
- * versandten Lieferung ab. Stattdessen setzt der Workflow die Einzelschritte
- * selbst zusammen; was davon gilt, entscheidet diese Datei.
- *
- * Reihenfolge der Wirkung (siehe workflows/bestellung-loeschen):
- *   1. offene (nicht versandte) Lieferungen stornieren — Medusa legt dabei
- *      Bestand und Reservierung zurück,
- *   2. versandte Ware optional zurück ins Lager buchen,
- *   3. restliche Reservierungen der Bestellung löschen,
- *   4. nicht erfasste Zahlungen abbrechen,
- *   5. erfasste Zahlungen optional zurückerstatten (echtes Geld!),
- *   6. Bestellung weich löschen (`deleted_at`): sie verschwindet aus Listen,
- *      Dashboard und Berichten; die Zeilen bleiben in der Datenbank.
+ * Bewusst nicht `cancelOrderWorkflow`: Der bricht bei einer versandten Lieferung ab und erstattet
+ * erfasste Zahlungen immer zurück. Der Workflow bestellung-loeschen setzt die Einzelschritte selbst
+ * zusammen, diese Datei entscheidet, welche gelten.
+ * Weich gelöscht: Die Bestellung verschwindet aus Listen und Berichten, die Zeilen bleiben in der
+ * Datenbank.
  */
 
-/** Position einer Lieferung. `inventory_item_id` ist null bei Artikeln ohne Bestandsführung. */
+/** `inventory_item_id` ist null bei Artikeln ohne Bestandsführung. */
 export type LieferPosition = {
   line_item_id: string
   inventory_item_id: string | null
@@ -38,9 +23,7 @@ export type LieferungSicht = {
 
 export type ZahlungSicht = {
   id: string
-  /** Summe der Erfassungen (captures), in Hauptwährung. */
   erfasst: number
-  /** Summe der Rückerstattungen. */
   erstattet: number
   currency_code: string | null
 }
@@ -48,7 +31,6 @@ export type ZahlungSicht = {
 export type BestellLage = {
   id: string
   display_id: number
-  /** Status der Bestellung; «canceled» heisst: bereits storniert. */
   status: string
   line_item_ids: string[]
   lieferungen: LieferungSicht[]
@@ -70,29 +52,26 @@ export type LagerRueckbuchung = {
 export type LoeschPlan = {
   order_id: string
   display_id: number
-  /** Nicht versandte, nicht stornierte Lieferungen: werden storniert. */
+  /** Nicht versandt und nicht storniert. */
   lieferungen_stornieren: string[]
-  /** Versandte Lieferungen (bleiben als Datensatz; Ware ist beim Kunden). */
+  /** Bleiben als Datensatz, die Ware ist beim Kunden. */
   lieferungen_versandt: string[]
-  /** Nur gefüllt mit `ware_zurueck_ins_lager`; zusammengefasst je Artikel und Lager. */
+  /** Nur mit `ware_zurueck_ins_lager`. */
   lager_zurueckbuchen: LagerRueckbuchung[]
-  /** Zahlungen ohne Erfassung: werden beim Anbieter abgebrochen. */
+  /** Ohne Erfassung. */
   zahlungen_abbrechen: string[]
-  /** Je Zahlung der Betrag, der zurückerstattet wird (leer ohne Häkchen). */
+  /** Leer ohne Häkchen. */
   erstattungen: { payment_id: string; amount: number }[]
-  /** Summe von `erstattungen`. */
   erstattung_betrag: number
-  /** Erfasster, aber NICHT zurückerstatteter Betrag: bleibt beim Shop. */
+  /** Bleibt beim Shop. */
   nicht_erstattet_betrag: number
   currency_code: string | null
   line_item_ids: string[]
-  /** Kurze Hinweise für die Vorschau im Dialog. */
   hinweise: string[]
 }
 
 export type LoeschEntscheid = { ok: true; plan: LoeschPlan } | { ok: false; fehler: string }
 
-/** Rundet auf Rappen, damit Gleitkomma-Reste nicht als Betrag erscheinen. */
 const rappen = (n: number) => Math.round(n * 100) / 100
 
 export function istStorniert(lage: Pick<BestellLage, "status">): boolean {
@@ -100,11 +79,8 @@ export function istStorniert(lage: Pick<BestellLage, "status">): boolean {
 }
 
 /**
- * Entscheidet, was beim Löschen geschieht. Wirft nie; Verweigerungen kommen
- * als `{ ok: false, fehler }` mit deutschem Text zurück.
- *
- * Verweigert wird nur, wenn die Bestätigung nicht der Bestellnummer
- * entspricht. Alles andere ist erlaubt, die Folgen stehen im Plan.
+ * Verweigert wird nur, wenn die Bestätigung nicht der Bestellnummer entspricht. Alle Folgen stehen
+ * im Plan.
  */
 export function entscheideBestellungLoeschen(
   lage: BestellLage,
@@ -120,8 +96,7 @@ export function entscheideBestellungLoeschen(
 
   const aktiv = lage.lieferungen.filter((l) => !l.canceled_at)
   const versandt = aktiv.filter((l) => l.shipped_at)
-  // Eine stornierte Bestellung hat keine offenen Lieferungen mehr; Medusa
-  // würde das Stornieren einer Lieferung dort ohnehin verweigern.
+  // Bei einer stornierten Bestellung verweigert Medusa das Stornieren einer Lieferung.
   const offen = istStorniert(lage) ? [] : aktiv.filter((l) => !l.shipped_at)
 
   const lager = new Map<string, LagerRueckbuchung>()

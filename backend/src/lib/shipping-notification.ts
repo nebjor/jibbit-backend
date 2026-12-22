@@ -1,14 +1,6 @@
 /**
- * Inhalt der Versandbestätigung an die Kundschaft.
- *
- * Eine Sendung ist in Medusa ein Fulfillment, das als versendet markiert
- * wurde. Sie kann die ganze Bestellung enthalten oder nur einen Teil davon;
- * die Mail nennt deshalb die Artikel der SENDUNG, nicht die der Bestellung.
- *
- * Bei Abholung im Laden (order.pickup, siehe ./pickup.ts) ist schon das
- * Anlegen des Fulfillments das Signal «abholbereit» (./shipment-mail.ts): Die
- * Mail sagt dann, dass die Bestellung im Laden bereitliegt, nennt Adresse und
- * Abholzeiten und keine Sendungsnummer.
+ * Eine Sendung kann nur einen Teil der Bestellung enthalten; die Mail nennt deshalb die Artikel der
+ * Sendung. Bei Abholung heisst die Mail «abholbereit» und nennt Adresse und Zeiten.
  */
 
 import { grussHtml, grussText } from "./mail-gruss"
@@ -28,7 +20,7 @@ import {
   orderNumber,
 } from "./order-notification"
 
-/** Sendungsverfolgung der Schweizerischen Post; die Sendungsnummer wird angehängt. */
+/** Die Sendungsnummer wird angehängt. */
 export const SWISS_POST_TRACKING_URL = "https://service.post.ch/ekp-web/ui/entry/search/"
 
 export interface ShipmentItem {
@@ -85,13 +77,9 @@ function positive(value: unknown, fallback: number): number {
 }
 
 /**
- * Artikel der Sendung, je Bestellposition eine Zeile.
- *
- * Die Menge rechnet wie Medusas `createOrderShipmentWorkflow`: Braucht eine
- * Variante mehrere Lagerartikel (Set) oder `required_quantity` > 1, gibt es je
- * Lagerartikel eine Fulfillment-Position mit vervielfachter Menge. Gezählt wird
- * darum nur die erste Position je Bestellzeile, geteilt durch
- * `required_quantity`.
+ * Bei Sets oder `required_quantity` > 1 gibt es je Lagerartikel eine Fulfillment-Position mit
+ * vervielfachter Menge. Gezählt wird darum nur die erste Position je Bestellzeile, geteilt durch
+ * `required_quantity` (wie in Medusas `createOrderShipmentWorkflow`).
  */
 export function shippedLines(shipment: ShipmentView, order: ShipmentOrderView): ShippedLine[] {
   const orderItems = new Map<string, ShipmentOrderItem>()
@@ -129,7 +117,6 @@ export function shippedLines(shipment: ShipmentView, order: ShipmentOrderView): 
   return result
 }
 
-/** Wahr, wenn die Sendung nicht alle Artikel der Bestellung enthält. */
 export function isPartialShipment(shipment: ShipmentView, order: ShipmentOrderView): boolean {
   const ordered = (order.items ?? []).reduce((sum, item) => sum + positive(item?.quantity, 1), 0)
   const shipped = shippedLines(shipment, order).reduce((sum, line) => sum + line.quantity, 0)
@@ -151,10 +138,7 @@ export function swissPostTrackingUrl(trackingNumber: string): string {
   return `${SWISS_POST_TRACKING_URL}${encodeURIComponent(trackingNumber.trim())}`
 }
 
-/**
- * Sendungsnummern mit Link. Ist im Admin ein eigener Link hinterlegt, gilt
- * der; sonst führt der Link zur Sendungsverfolgung der Post.
- */
+/** Ein im Admin hinterlegter Link geht vor, sonst gilt die Sendungsverfolgung der Post. */
 export function trackings(shipment: ShipmentView): Tracking[] {
   const result = new Map<string, Tracking>()
   for (const label of shipment.labels ?? []) {
@@ -177,7 +161,6 @@ export function renderShippingConfirmation(
   const name = (shipment.delivery_address ?? order.shipping_address)?.first_name?.trim()
   const greeting = name ? `Hallo ${name}` : "Hallo"
   const lines = shippedLines(shipment, order)
-  // Eine Abholung hat keine Sendungsnummer — auch wenn im Admin eine steht.
   const tracking = pickup ? [] : trackings(shipment)
   const partial = isPartialShipment(shipment, order)
 

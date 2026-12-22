@@ -5,7 +5,6 @@ import {
   stelleBestellungWiederHer,
 } from "../../../lib/bestellung-loeschen-daten"
 
-/** Letzter Schritt: setzt `deleted_at` auf Bestellung, Positionen, Summen, Versand. */
 export const loescheBestellungWeichStep = createStep(
   "loesche-bestellung-weich",
   async (orderId: string, { container }) => {

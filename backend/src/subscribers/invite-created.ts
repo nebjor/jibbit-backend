@@ -6,11 +6,8 @@ import type { EmailContent } from "../lib/notify"
 import { describeError, sendEmail } from "../lib/notify"
 
 /**
- * Einladung für neue Admin-Benutzer, beim Anlegen und beim erneuten Senden.
- *
- * `invite.created` (`createInvitesWorkflow`) und `invite.resent`
- * (`refreshInviteTokensWorkflow`) tragen nur die ID der Einladung. Weder das
- * Token (ein Zugang zum Admin) noch die eingeladene Adresse dürfen ins Log.
+ * Beim Anlegen und beim erneuten Senden. Weder das Token (ein Zugang zum Admin) noch die
+ * eingeladene Adresse dürfen ins Log.
  */
 
 type InviteEvent = {
@@ -88,9 +85,8 @@ export default async function inviteCreatedHandler({
     trigger: name || "invite.created",
     resourceId: invite.id,
     data: { invite_id: invite.id },
-    // Erneutes Senden erneuert Token und Ablaufdatum: Das Ablaufdatum im
-    // Schlüssel lässt die neue Mail durch und sperrt nur das doppelte Event.
-    // Das Token selbst gehört nicht in den Schlüssel, der steht in der Datenbank.
+    // Das Ablaufdatum im Schlüssel lässt die Mail beim erneuten Senden durch und sperrt nur das
+    // doppelte Event. Das Token gehört nicht hinein, der Schlüssel steht in der Datenbank.
     idempotencyKey: `admin-invite:${invite.id}:${expiryKey(invite.expires_at)}`,
   })
 }

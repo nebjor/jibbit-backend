@@ -10,11 +10,7 @@ export type AendereKundenEmailInput = {
   bestellungen_anpassen: boolean
 }
 
-/**
- * Prüft die neue Adresse gegen den Stand in der Datenbank und legt fest, was
- * geschrieben wird. Nur lesend, daher ohne Kompensation. Konflikte werfen
- * hier — bevor irgendetwas geschrieben ist.
- */
+/** Wirft bei Konflikten, bevor etwas geschrieben ist. */
 export const planeKundenEmailStep = createStep(
   "plane-kunden-email",
   async (input: AendereKundenEmailInput, { container }) => {

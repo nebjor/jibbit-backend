@@ -2,22 +2,10 @@ import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework/subsc
 import { sendShipmentMail } from "../lib/shipment-mail"
 
 /**
- * Versandbestätigung an die Kundin, sobald ein Fulfillment im Admin als
- * versendet markiert wird.
- *
- * `shipment.created` kommt aus Medusas `createOrderShipmentWorkflow`; `id` ist
- * die ID des FULFILLMENTS, nicht der Bestellung. `no_notification` ist der
- * Schalter «Benachrichtigung senden» im Admin, umgekehrt. Nichts hier darf das
- * Versenden im Admin scheitern lassen.
- *
- * Abholung im Laden: Die Abholbereit-Mail geht schon beim Anlegen des
- * Fulfillments raus (./order-fulfillment-created.ts). «Als versendet markieren»
- * ist bei Abholbestellungen gesperrt (../lib/abholung-schutz.ts), abgeschlossen
- * wird mit «Wurde abgeholt». Kommt `shipment.created` trotzdem (die Sperre
- * lässt bei einem Datenbankfehler durch), verhindert derselbe Schlüssel
- * `shipping-confirmation:<Fulfillment-ID>` eine zweite Abholbereit-Mail.
- * Eine verpasste Abholbereit-Mail holt dieser Weg NICHT mehr nach, siehe
- * docs/abholung-im-laden.md. Laden, Rendern und Senden: ../lib/shipment-mail.ts.
+ * `id` ist die ID des Fulfillments, nicht der Bestellung.
+ * Bei Abholung ist «Als versendet markieren» gesperrt (../lib/abholung-schutz.ts). Kommt das Event
+ * trotzdem, verhindert der gemeinsame Schlüssel eine zweite Abholbereit-Mail. Eine verpasste holt
+ * dieser Weg nicht nach, siehe docs/abholung-im-laden.md.
  */
 
 type ShipmentCreatedEvent = {

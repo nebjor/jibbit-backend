@@ -1,15 +1,6 @@
 /**
- * «E-Mail-Adresse korrigieren» (src/lib/kunden-email.ts, Workflow
- * aendere-kunden-email).
- *
- * Was hier schiefgehen kann, erzeugt keinen Fehler, sondern einen stillen
- * Schaden: ein Konto, das die neue Adresse anzeigt und sich nur mit der alten
- * anmelden lässt; eine Versandbestätigung an die vertippte Adresse; eine
- * abgeschlossene Bestellung, deren Adresse nachträglich geändert wurde.
- *
- * Der Workflow läuft hier echt (Medusas Orchestrator, lokal im Speicher),
- * nur die Module sind Attrappen. So ist auch das Zurückrollen geprüft und
- * nicht bloss behauptet. Alle Namen und Adressen sind erfunden.
+ * Der Workflow läuft echt (Medusas Orchestrator im Speicher), nur die Module sind Attrappen; so ist
+ * auch das Zurückrollen geprüft. Alle Namen und Adressen sind erfunden.
  */
 
 import { ContainerRegistrationKeys, createMedusaContainer, Modules } from "@medusajs/framework/utils"
@@ -106,7 +97,7 @@ describe("normalisiereEmail und pruefeEmail", () => {
   })
 
   it("nimmt den Platzhaltern von LIKE ihre Wirkung", () => {
-    // Sonst träfe «a_b@…» auch «axb@…» — und meldete einen Konflikt, den es nicht gibt.
+    // Sonst träfe «a_b@…» auch «axb@…» und meldete einen Konflikt, den es nicht gibt.
     expect(ilikeMuster("a_b%c@example.test")).toBe("a\\_b\\%c@example.test")
   })
 })
@@ -242,7 +233,7 @@ describe("entscheideKundenEmail", () => {
     expect(e.konflikt_kunde_id).toBe("cus_lea")
     expect(e.fehler).toMatch(/gehört bereits zu einem anderen Kunden mit Konto \(cus_lea\)/)
     expect(e.fehler).toMatch(/nichts geändert/)
-    // Die Meldung landet im Admin UND über den Fehler im Log: keine Adresse darin.
+    // Die Meldung landet auch im Log: keine Adresse darin.
     expect(e.fehler).not.toMatch(/@/)
   })
 
@@ -288,8 +279,8 @@ describe("entscheideKundenEmail", () => {
   })
 
   it("Konflikt: die Adresse ist die Anmeldung eines Admin-Benutzers", () => {
-    // emailpass-Identitäten teilen sich Kundschaft und Admin-Benutzer;
-    // der Unique-Index (entity_id, provider) gilt über beide.
+    // Kundschaft und Admin-Benutzer teilen sich die emailpass-Identitäten; der Unique-Index gilt
+    // über beide.
     const e = entscheideKundenEmail(
       lage({ fremde_identitaet: { auth_identity_id: "authid_admin", customer_id: null } }),
       NEU,
@@ -330,7 +321,7 @@ describe("entscheideKundenEmail", () => {
   })
 
   it("holt nach, was fehlt: Kunde stimmt schon, Anmeldung und Bestellung noch nicht", () => {
-    // Entsteht, wenn die Adresse früher nur am Kundendatensatz geändert wurde.
+    // Entsteht, wenn die Adresse nur am Kundendatensatz geändert wurde.
     const e = entscheideKundenEmail(
       lage({
         kunde: { id: "cus_mia", email: NEU, has_account: true },
@@ -391,8 +382,6 @@ describe("renderEmailKorrigiert", () => {
   })
 })
 
-// ─── Attrappen für die Module ─────────────────────────────────────────────
-
 type Kunde = { id: string; email: string | null; has_account: boolean; first_name?: string | null }
 type ProviderIdentity = {
   id: string
@@ -442,7 +431,7 @@ function baueContainer(welt: Welt) {
   const wirfWenn = (name: Welt["kaputt"]) => {
     aufrufe.push(name as string)
     if (welt.kaputt === name) {
-      // Wie ein Datenbankfehler nur EINMAL: das Zurückrollen danach muss gelingen.
+      // Nur einmal: Das Zurückrollen danach muss gelingen.
       welt.kaputt = undefined
       throw new Error(`${name} fehlgeschlagen`)
     }
@@ -546,8 +535,7 @@ function baueContainer(welt: Welt) {
     debug: (m: string) => log.push(m),
   }
 
-  // updateCustomersWorkflow meldet `customer.updated`; ein Fehlschlag nimmt
-  // die gesammelten Events wieder zurück.
+  // Ein Fehlschlag nimmt die gesammelten Events wieder zurück.
   const events: string[] = []
   const eventBus = {
     async emit(nachrichten: Array<{ name: string }>) {
@@ -822,7 +810,7 @@ describe("aendereKundenEmailWorkflow", () => {
 
       expect(errors).toHaveLength(1)
       expect(errors[0].error.message).toBe(`${kaputt} fehlgeschlagen`)
-      // Geschrieben wurde — und wieder zurückgenommen.
+      // Geschrieben und wieder zurückgenommen.
       expect(aufrufe.filter((a) => a === "updateCustomers")).toHaveLength(2)
       expect(schnappschuss(w)).toEqual(vorher)
     }

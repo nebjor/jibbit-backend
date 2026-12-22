@@ -23,13 +23,8 @@ const UNIT_TEST_MATCH = ["**/src/**/__tests__/**/*.unit.spec.[jt]s"];
 if (process.env.TEST_TYPE === "integration:http") {
   module.exports.testMatch = ["**/integration-tests/http/*.spec.[jt]s"];
 } else {
-  // Default (auch bei TEST_TYPE=unit): nur die Unit-Tests.
-  //
-  // Ohne diesen Zweig fiel ein blankes `npx jest` auf Jests Standard-
-  // testMatch zurueck und zog `integration-tests/http/health.spec.ts` mit
-  // hinein. Der braucht eine laufende Postgres-Instanz UND
-  // NODE_OPTIONS=--experimental-vm-modules und scheitert sonst — ein
-  // Rotlicht, das nichts ueber den Code aussagt. Integrationstests laufen
-  // ueber `npm run test:integration:http` mit gesetztem TEST_TYPE.
+  // Vorgabe sind nur die Unit-Tests. Jests eigenes testMatch zöge integration-tests/ mit hinein,
+  // die Postgres und NODE_OPTIONS=--experimental-vm-modules brauchen (`npm run
+  // test:integration:http`).
   module.exports.testMatch = UNIT_TEST_MATCH;
 }

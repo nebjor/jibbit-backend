@@ -57,9 +57,8 @@ describe("publicUrlProblems", () => {
 })
 
 /**
- * Regression: Mehrere Stellen hatten `process.env.X || "http://localhost:…"`
- * eigenhändig eingebaut. In Produktion lief das ohne Fehlermeldung nach
- * localhost. Die einzige lokale Vorgabe steht jetzt in lib/public-urls.ts.
+ * Ein eigener Rückfall liefe in Produktion ohne Fehlermeldung nach localhost. Die einzige lokale
+ * Vorgabe steht in lib/public-urls.ts.
  */
 describe("keine eigenen localhost-Rückfälle", () => {
   const files = (dir: string): string[] =>

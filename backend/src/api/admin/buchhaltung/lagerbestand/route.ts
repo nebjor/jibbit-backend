@@ -1,10 +1,6 @@
 /**
  * GET /admin/buchhaltung/lagerbestand?stichtag=JJJJ-MM-TT[&format=csv]
- *
- * Lagerbestand per Stichtag, bewertet zum Einstandspreis
- * (variant.metadata.einstandspreis). Rein lesend; Admin-Login nötig
- * (Admin-Routen sind standardmässig geschützt). Rechenweg und Grenzen:
- * src/lib/buchhaltung.ts und docs/buchhaltung.md.
+ * Nur lesend. Rechenweg und Grenzen: docs/buchhaltung.md
  */
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"

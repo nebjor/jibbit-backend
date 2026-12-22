@@ -4,11 +4,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { listenpreisIdsOhneMengen } from "./preistabelle"
 
 /**
- * Das Standard-Preisraster einer Preisliste kennt je Währung nur eine Zelle
- * und würde beim Speichern eine Staffelzeile überschreiben oder löschen.
- * Solche Requests werden für Staffelpreise abgelehnt; gepflegt werden sie im
- * Widget «Preistabelle» am Produkt. Admin-Erweiterungen können die
- * Standardmaske in Medusa 2.13 nicht ausblenden.
+ * Das Standard-Preisraster kennt je Währung nur eine Zelle und würde beim Speichern Staffelzeilen
+ * überschreiben oder löschen. Ausblenden lässt es sich nicht, darum wird der Request abgelehnt;
+ * gepflegt wird im Widget «Preistabelle».
  */
 export async function schuetzePreistabelle(
   req: MedusaRequest,

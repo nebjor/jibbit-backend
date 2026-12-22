@@ -1,53 +1,14 @@
 /**
- * Argumente für `medusa exec`-Scripte.
- *
- * ACHTUNG — die naheliegende Syntax funktioniert NICHT:
- *
- *     npx medusa exec ./src/scripts/foo.ts datei.json --dry-run
- *     → error: Unknown arguments: dry-run, dryRun
- *
- * Die CLI registriert den Befehl als `exec [file] [args..]`
- * (@medusajs/cli/dist/create-cli.js:497) und ruft danach `.strict()` auf
- * (ebenda:584). yargs lehnt damit jede Option ab, die es nicht selbst kennt —
- * und `--dry-run` kennt es nicht. Nur die variadische Positional-Liste
- * `[args..]` landet in `ExecArgs.args`.
- *
- * Ein `--` als Trenner hilft auch nicht: alles danach schiebt yargs nach
- * `argv._`, nicht nach `args`.
- *
- * Deshalb Argumente ohne Bindestrich-Präfix übergeben:
- *
- *     npx medusa exec ./src/scripts/foo.ts datei.json round=0.05
- *
- * Ein führendes `--` wird hier trotzdem toleriert, falls es die CLI eines
- * Tages durchreicht.
- *
- * ─── PROBELAUF IST DER NORMALFALL ───────────────────────────────────────
- *
- * Jedes Script, das in die Datenbank schreibt, läuft OHNE Modus-Argument als
- * Probelauf. Geschrieben wird nur mit dem ausdrücklichen Wort `schreiben`:
- *
- *     npx medusa exec ./src/scripts/foo.ts schreiben datei.json round=0.05
- *
- * Früher war es umgekehrt (`dry-run` als letztes Wort schaltete das Schreiben
- * ab). Dann hat ein Terminal einen langen Befehl beim Einfügen umbrochen, die
- * Shell führte die erste Zeile allein aus — ohne das `dry-run` am Ende — und
- * update-catalog.ts schrieb scharf. Ein Schutz, der am LETZTEN Wort einer
- * langen Zeile hängt, ist keiner. Deshalb:
- *
- *   - `schreiben` steht in jeder Anleitung ZUERST, gleich nach dem
- *     Script-Pfad; angenommen wird es an jeder Stelle. Ein abgeschnittener
- *     Befehl verliert so höchstens Optionen, nie den Probelauf.
- *   - `dry-run` bleibt als ausdrückliches «nichts schreiben» erlaubt, damit
- *     alte Gewohnheiten und Notizen nicht brechen.
- *   - Unbekannte Argumente brechen ab, bevor irgendetwas gelesen oder
- *     geschrieben wird (resolveRunMode) — ein Tippfehler darf nie still das
- *     Verhalten ändern.
+ * Argumente für `medusa exec` haben keine Bindestriche: Die CLI läuft mit yargs `.strict()` und
+ * lehnt unbekannte Optionen wie `--dry-run` ab; was nach einem `--` steht, kommt nie im Skript an.
+ *   npx medusa exec ./src/scripts/foo.ts schreiben datei.json round=0.05
+ * Jedes schreibende Skript ist ohne `schreiben` ein Probelauf. Das Wort steht vorn: Bricht ein
+ * Terminal den Befehl beim Einfügen um, gehen höchstens Optionen verloren, nie der Probelauf.
+ * Unbekannte Argumente brechen ab, bevor etwas gelesen oder geschrieben wird.
  */
 
-/** Das eine Wort, das Schreiben freischaltet. */
 export const ARG_SCHREIBEN = "schreiben"
-/** Ausdrücklicher Probelauf — harmlos, weil ohnehin der Normalfall. */
+/** Ohne Wirkung, der Probelauf ist ohnehin der Normalfall. */
 export const ARG_DRY_RUN = "dry-run"
 
 export interface ScriptArgs {
@@ -55,11 +16,10 @@ export interface ScriptArgs {
   value(name: string): string | undefined
   /** `dry-run` -> flag("dry-run") === true */
   flag(name: string): boolean
-  /** Erster Rest-Wert mit dieser Endung, z.B. der Pfad zur JSON-Datei. */
+  /** Erster Rest-Wert mit dieser Endung. */
   file(extension: string): string | undefined
-  /** Alle Werte ohne `=`, in der übergebenen Reihenfolge. */
+  /** Alle Werte ohne `=`. */
   rest: string[]
-  /** Namen aller `key=value`-Argumente, in der übergebenen Reihenfolge. */
   keys: string[]
 }
 
@@ -88,22 +48,17 @@ export function parseScriptArgs(args: string[] = []): ScriptArgs {
   }
 }
 
-/** Was ein Script an Argumenten kennt — alles andere bricht den Lauf ab. */
+/** Alles, was hier nicht steht, bricht den Lauf ab. */
 export type ScriptArgSpec = {
-  /** Namen der erlaubten `key=value`-Argumente, z.B. ["extra", "round"] */
+  /** Erlaubte `key=value`-Argumente, z. B. ["extra", "round"] */
   values?: string[]
   /** Erlaubte blanke Wörter neben `schreiben` und `dry-run` */
   flags?: string[]
-  /** Endung des EINEN Positions-Pfads, z.B. ".json". Ohne: kein Pfad erlaubt. */
+  /** Endung des einen Pfads, z. B. ".json". Ohne: kein Pfad erlaubt. */
   file?: string
 }
 
-/**
- * Argumente gegen die Liste des Scripts prüfen — reine Funktion, liefert die
- * Fehlertexte. Geprüft wird streng, weil jedes still ignorierte Argument das
- * Verhalten ändert: ein vertipptes `extr=…` liesse den Zusatzkatalog weg, ein
- * zweiter Pfad ohne `extra=` davor würde nie gelesen.
- */
+/** Liefert die Fehlertexte. Streng, weil jedes still ignorierte Argument das Verhalten ändert. */
 export function checkScriptArgs(opts: ScriptArgs, spec: ScriptArgSpec): string[] {
   const errors: string[] = []
   const knownValues = spec.values ?? []
@@ -154,9 +109,8 @@ type ModeLogger = {
 }
 
 /**
- * Argumente prüfen und den Modus als ERSTE Zeile laut ausgeben. Liefert
- * `null`, wenn der Lauf abbrechen muss — der Aufrufer kehrt dann sofort
- * zurück, bevor er eine Datei liest oder die Datenbank fragt.
+ * Liefert `null`, wenn der Lauf abbrechen muss. Der Aufrufer kehrt dann zurück, bevor er eine Datei
+ * liest oder die Datenbank fragt.
  */
 export function resolveRunMode(
   opts: ScriptArgs,
@@ -188,11 +142,7 @@ export function resolveRunMode(
   return { dryRun }
 }
 
-/**
- * Schlusszeile eines Probelaufs: wie man genau diesen Lauf anwendet. Die
- * Argumente werden wiederholt, `schreiben` steht vorn — dort, wo es beim
- * Abschneiden der Zeile nicht verloren geht.
- */
+/** Schlusszeile eines Probelaufs: der Befehl, der genau diesen Lauf anwendet. */
 export function applyHint(args: string[] = []): string {
   const others = args
     .map((a) => (a.startsWith("--") ? a.slice(2) : a))

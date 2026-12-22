@@ -1,9 +1,6 @@
 /**
- * Öffentliche Aktionen: Mapping der Medusa-Promotionen auf die schlanke
- * Antwort von GET /store/aktionen. Reine Funktionen, ohne Datenbank.
- *
- * Es werden ausschliesslich AUTOMATISCHE Promotionen ausgegeben — Codes, die
- * man eintippen muss (is_automatic: false), dürfen nie öffentlich auftauchen.
+ * Nur automatische Promotionen: Codes zum Eintippen (is_automatic: false) dürfen nie öffentlich
+ * auftauchen.
  */
 
 export type RohPromotion = {
@@ -32,13 +29,12 @@ export type Aktion = {
   prozent?: number
   betrag?: number
   waehrung?: string
-  /** ISO-Zeitpunkt; null = ohne Startdatum (Promotion ohne Kampagne). */
+  /** ISO-Zeitpunkt; null = ohne Startdatum. */
   gilt_ab: string | null
   /** ISO-Zeitpunkt; null = unbefristet. */
   gilt_bis: string | null
-  /** true, wenn die Aktion nur für ein Teilsortiment gilt (Zielregeln). */
   nur_teilsortiment: boolean
-  /** true, wenn der Rabatt auf Artikel wirkt (nicht auf den Versand). */
+  /** false: wirkt auf den Versand. */
   auf_artikel: boolean
 }
 
@@ -48,7 +44,7 @@ function alsDatum(wert: string | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** Läuft die Promotion zum Zeitpunkt `jetzt`? Ohne Kampagne: immer. */
+/** Ohne Kampagne: immer. */
 export function istImZeitfenster(p: RohPromotion, jetzt: Date): boolean {
   const von = alsDatum(p.campaign?.starts_at)
   const bis = alsDatum(p.campaign?.ends_at)
@@ -76,7 +72,7 @@ export function bestimmeTitel(p: RohPromotion, wert: number | null): string {
   return "Aktion"
 }
 
-/** Eine Promotion → Aktion, oder null wenn sie nicht öffentlich laufen darf. */
+/** null, wenn sie nicht öffentlich laufen darf. */
 export function mappeAktion(p: RohPromotion, jetzt: Date): Aktion | null {
   if (p.status !== "active") return null
   if (p.is_automatic !== true) return null
@@ -109,7 +105,7 @@ export function mappeAktion(p: RohPromotion, jetzt: Date): Aktion | null {
   return aktion
 }
 
-/** Alle aktuell laufenden Aktionen; früh endende zuerst, unbefristete zuletzt. */
+/** Früh endende zuerst, unbefristete zuletzt. */
 export function mappeAktionen(liste: RohPromotion[], jetzt: Date): Aktion[] {
   return liste
     .map((p) => mappeAktion(p, jetzt))

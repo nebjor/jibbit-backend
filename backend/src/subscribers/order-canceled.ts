@@ -11,12 +11,8 @@ import {
 import { orderNotificationRecipients } from "../lib/order-notification"
 
 /**
- * Storno-Mail an die Kundin und kurze Meldung an den Betreiber.
- *
- * `order.canceled` kommt aus Medusas `cancelOrderWorkflow` und trägt nur die
- * ID der Bestellung. Ein `no_notification` kennt dieses Event in 2.13.6 nicht;
- * sollte es je mitkommen, wird es beachtet. Nichts hier darf das Stornieren
- * im Admin scheitern lassen.
+ * Darf das Stornieren im Admin nie scheitern lassen. `no_notification` schickt Medusa bei diesem
+ * Event nicht mit; käme es je, wird es beachtet.
  */
 
 type OrderCanceledEvent = {
@@ -24,8 +20,7 @@ type OrderCanceledEvent = {
   no_notification?: boolean | null
 }
 
-// Die Menge steht in `items.detail`. Abbuchungen und Rückerstattungen braucht
-// es für den Satz zur Zahlung.
+// Die Menge steht in `items.detail`; Abbuchungen und Rückerstattungen braucht der Satz zur Zahlung.
 const ORDER_FIELDS = [
   "id",
   "display_id",
@@ -100,8 +95,6 @@ export default async function orderCanceledHandler({
         to: current.email as string,
         template: "order-canceled",
         content: renderOrderCanceled(current, { storeName: getShopConfig().storeName }),
-        // Eine Bestellung wird nur einmal storniert; ein wiederholtes Event
-        // löst keine zweite Mail aus.
         idempotencyKey: `order-canceled:${current.id}`,
       })
     )

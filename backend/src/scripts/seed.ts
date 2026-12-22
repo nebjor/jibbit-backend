@@ -1,23 +1,6 @@
 /**
- * Seed für einen Schweizer Shop (Namen/Adresse aus der Shop-Konfiguration; Katalog ist jibbit-spezifisch).
- *
- * Ersetzt den Medusa-Demo-Seed (Europe/EUR, Kopenhagen, Medusa-T-Shirts).
- *
- * WICHTIG — Einheiten:
- * Medusa v2 speichert Beträge als DEZIMALZAHLEN, nicht in Rappen.
- * CHF 27.00 === 27. Alle `amount`-Werte hier sind Franken, keine Rappen.
- *
- * Provider-IDs (verifiziert gegen die DB nach `medusa db:migrate`):
- *   payment_provider      → pp_system_default,
- *                           pp_zahls_zahls (nur bei gesetzter ZAHLS_*-Env,
- *                           siehe Kommentar an der Region unten)
- *   fulfillment_provider  → swiss-shipping_swiss-shipping
- * `manual_manual` existiert in diesem Projekt NICHT — medusa-config.ts
- * registriert ausschliesslich den swiss-shipping Provider.
- *
- * Der Seed ist so weit wie möglich idempotent (Region, Lager, Steuerregion,
- * Fulfillment-Set, Kategorien und Produkte werden vor dem Anlegen geprüft),
- * damit er beim Iterieren nicht in Unique-Constraint-Fehler läuft.
+ * Seed für einen Schweizer Shop. Wiederholbar: Vorhandenes wird geprüft und nicht doppelt angelegt.
+ * Medusa speichert Beträge als Dezimalzahlen: CHF 27.00 ist 27, nicht 2700.
  */
 
 import { CreateInventoryLevelInput, ExecArgs } from "@medusajs/framework/types";
@@ -52,13 +35,9 @@ import {
 } from "../lib/pickup";
 import { getShopConfig } from "../lib/shop-config";
 
-// Der Stock-Seed importierte `ApiKey` aus ../../.medusa/types/query-entry-points.
-// Diese Datei wird generiert und existiert vor dem ersten Build nicht — der
-// Import bricht `medusa exec` und den Typecheck. Hier wird ohnehin nur die ID
-// gebraucht.
+// Bewusst nicht aus .medusa/types: Die Datei wird generiert und fehlt vor dem ersten Build.
 type SeedApiKey = { id: string };
 
-// ─── Konstanten ────────────────────────────────────────────────
 const CURRENCY = "chf";
 const COUNTRY = "ch";
 const SALES_CHANNEL_NAME = "Default Sales Channel";
@@ -66,14 +45,8 @@ const REGION_NAME = "Schweiz";
 const STOCK_LOCATION_NAME = "Lager Zürich";
 const FULFILLMENT_SET_NAME = "Versand Schweiz";
 const FULFILLMENT_PROVIDER_ID = "swiss-shipping_swiss-shipping";
-// Genau dieser Name steht auch im Staging-Admin (so_01M45H9J4SFSZ6WMABCR0BBNER).
+// Genau dieser Name steht auch im Admin.
 const PICKUP_OPTION_NAME = "Abholung im Laden";
-
-// Der Stock-Seed definierte hier einen eigenen "update-store-currencies"
-// Workflow, der nur `updateStoresStep` aufruft. Das reicht hier NICHT:
-// `is_tax_inclusive` wird nicht am Store gespeichert, sondern von
-// `updateStoresWorkflow` als `price_preference` (attribute=currency_code)
-// upgesertet. Deshalb wird direkt der Core-Workflow verwendet.
 
 export default async function seedJibbitData({ container }: ExecArgs) {
   const shop = getShopConfig();
@@ -88,7 +61,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
   const stockLocationModuleService = container.resolve(Modules.STOCK_LOCATION);
   const taxModuleService = container.resolve(Modules.TAX);
 
-  // ─── Store + Sales Channel ───────────────────────────────────
   logger.info("Seeding store data (CHF)...");
   const [store] = await storeModuleService.listStores();
 
@@ -115,15 +87,9 @@ export default async function seedJibbitData({ container }: ExecArgs) {
           {
             currency_code: CURRENCY,
             is_default: true,
-            // Entscheidend: erzeugt die price_preference
-            // (attribute=currency_code, value=chf, is_tax_inclusive=true).
-            //
-            // Ohne diese Preference rechnet Medusa einen Steuersatz ON TOP auf
-            // den gepflegten Preis (CHF 2.50 → item_total 2.70). Die
-            // Preference auf der REGION allein genügt nicht: isTaxInclusive()
-            // in @medusajs/pricing greift sie nur, wenn der Preis selbst eine
-            // `region_id`-Price-Rule trägt — unsere Preise sind
-            // währungsbasiert.
+            // Erzeugt die price_preference. Ohne sie schlägt Medusa einen Steuersatz auf den
+            // gepflegten Preis auf. Das Flag an der Region allein genügt nicht, weil unsere Preise
+            // an der Währung hängen.
             is_tax_inclusive: true,
           },
         ],
@@ -132,7 +98,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
     },
   });
 
-  // ─── Region Schweiz ──────────────────────────────────────────
   logger.info("Seeding region data (Schweiz / CHF)...");
 
   const existingRegions = await regionModuleService.listRegions({
@@ -149,25 +114,14 @@ export default async function seedJibbitData({ container }: ExecArgs) {
             name: REGION_NAME,
             currency_code: CURRENCY,
             countries: [COUNTRY],
-            // Gepflegte Preise sind Endpreise. Ohne dieses Flag schlüge
-            // Medusa einen allfälligen Steuersatz auf den Preis auf.
+            // Gepflegte Preise sind Endpreise.
             is_tax_inclusive: true,
-            // pp_zahls_zahls (offizielles zahls.ch-Plugin) kommt NUR dazu,
-            // wenn der Provider auch registriert ist — d.h. wenn
-            // ZAHLS_INSTANCE, ZAHLS_API_KEY und ZAHLS_WEBHOOK_SECRET gesetzt
-            // sind (siehe medusa-config.ts). Stünde die Kennung hier
-            // bedingungslos, schlüge der Seed auf einer Instanz ohne
-            // zahls-Konfiguration fehl: createRegionsWorkflow validiert
-            // jede payment_provider-ID gegen die geladenen Provider.
-            //
-            // Auf einer BESTEHENDEN Instanz (Region existiert schon) ändert
-            // der Seed nichts — dort den Provider im Admin aktivieren:
-            // Einstellungen → Regionen → Schweiz → zahls.ch hinzufügen.
+            // createRegionsWorkflow prüft jede ID gegen die geladenen Provider; ohne ZAHLS_*-Werte
+            // schlüge der Seed fehl. Eine bestehende Region ändert der Seed nicht: dort zahls.ch im
+            // Admin hinzufügen.
             payment_providers: [
-              // pp_system_default bleibt als Dev-/CI-Zahlart aktiv, solange
-              // keine zahls.ch-Credentials gesetzt sind. Vor Go-Live von der
-              // Region nehmen — die Storefront blockiert ihn in Produktion
-              // ohnehin (jibbit-frontend, lib/checkout/payment.ts).
+              // Autorisiert ohne Geldfluss, nur für Dev und CI. In Produktion von der Region
+              // nehmen.
               "pp_system_default",
               ...(isZahlsPluginConfigured(process.env)
                 ? [ZAHLS_PROVIDER_ID]
@@ -183,7 +137,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
   }
   logger.info("Finished seeding regions.");
 
-  // ─── Steuerregion Schweiz ────────────────────────────────────
   // jibbit ist nicht mehrwertsteuerpflichtig: Steuerregion ohne Steuersatz.
   logger.info("Seeding tax region (CH, ohne MwSt.)...");
 
@@ -205,7 +158,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
   }
   logger.info("Finished seeding tax regions.");
 
-  // ─── Lager ───────────────────────────────────────────────────
   logger.info("Seeding stock location (Schweiz)...");
 
   const existingLocations = await stockLocationModuleService.listStockLocations(
@@ -255,7 +207,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
     },
   });
 
-  // ─── Fulfillment ─────────────────────────────────────────────
   logger.info("Seeding fulfillment data (swiss-shipping)...");
 
   const shippingProfiles = await fulfillmentModuleService.listShippingProfiles({
@@ -311,27 +262,10 @@ export default async function seedJibbitData({ container }: ExecArgs) {
       },
     });
 
-    // EINE `calculated` Option, der Preis kommt aus
-    // SwissShippingProviderService.calculatePrice(): ein Versandpreis,
-    // gratis ab der Schwelle (medusa-config.ts).
-    //
-    // WARUM NICHT zwei FLAT Optionen mit `item_total`-Rules (naheliegender
-    // und in vielen Tutorials so gezeigt)? Weil numerische Rules in Medusa
-    // 2.13.6 nachweislich falsch auswerten:
-    //
-    //   @medusajs/fulfillment/dist/utils/utils.js → isContextValid()
-    //     const isDate = (str) => !isNaN(Date.parse(str))
-    //     gte: (a, b) => isDate(a) && isDate(b)
-    //       ? new Date(a) >= new Date(b)
-    //       : Number(a) >= Number(b)
-    //
-    // `Date.parse("5")` ist in V8 GÜLTIG (→ 2001-05-01), `Date.parse("100")`
-    // ebenfalls (→ Jahr 100). Damit gilt `"5" gte "100"` als TRUE und
-    // `"5" lt "100"` als FALSE — die Schwelle kehrt sich um. Verifiziert:
-    // ein Warenkorb über CHF 5.00 bekam ausschliesslich "Gratisversand".
-    //
-    // Rules mit String-Gleichheit (enabled_in_store, is_return) sind davon
-    // nicht betroffen und bleiben.
+    // Eine `calculated` Option; den Preis rechnet SwissShippingProviderService.calculatePrice().
+    // Nicht zwei FLAT Optionen mit `item_total`-Regeln: Medusa vergleicht Werte, die Date.parse
+    // versteht, als Datum (@medusajs/fulfillment, utils.js, isContextValid). `"5" gte "100"` ist
+    // damit wahr, und kleine Warenkörbe bekämen Gratisversand.
     await createShippingOptionsWorkflow(container).run({
       input: [
         {
@@ -342,18 +276,12 @@ export default async function seedJibbitData({ container }: ExecArgs) {
           shipping_profile_id: shippingProfile.id,
           type: {
             label: "Standard",
-            // BEWUSST OHNE PREISE. Dieser Text wird beim Einrichten EINMAL
-            // in die Datenbank geschrieben und danach nie wieder angefasst —
-            // eine Tarifaenderung zieht hier nicht mit. Genau so stand hier
-            // monatelang «CHF 9.00 — ab CHF 100.00 gratis», während die Kasse
-            // längst 69/3.75/9.00 rechnete, und der Kunde las eine Falschangabe.
-            // Der Preis steht ohnehin daneben und wird pro Bestellung frisch
-            // berechnet (src/modules/swiss-shipping).
+            // Bewusst ohne Preise: Der Text wird einmal in die Datenbank geschrieben und zieht bei
+            // einer Tarifänderung nicht mit.
             description: "Schweizer Post, 2–3 Werktage",
             code: "standard",
           },
-          // `calculated` Optionen führen KEINE hinterlegten Preise —
-          // CreateCalculatedShippingOptionInput kennt kein `prices`.
+          // `calculated` Optionen führen keine hinterlegten Preise.
           rules: [
             {
               attribute: "enabled_in_store",
@@ -373,16 +301,8 @@ export default async function seedJibbitData({ container }: ExecArgs) {
     logger.info(`Fulfillment set "${FULFILLMENT_SET_NAME}" exists — skipped.`);
   }
 
-  // ─── Abholung im Laden ───────────────────────────────────────
-  // Zweite Option auf derselben Service-Zone, FLAT mit Preis 0, am selben
-  // Provider. Erkannt wird sie an `type.code = "pickup"` und
-  // `data.pickup = true` (siehe src/lib/pickup.ts), nie am Namen. Bewusst
-  // KEIN eigenes Fulfillment-Set vom Typ "pickup": Das brächte nur eine
-  // zweite Service-Zone und einen anderen Admin-Reiter, aber keinen Nutzen —
-  // Storefront und Mails lesen die Marker an der Option bzw. Bestellung.
-  //
-  // Eigener Block, nicht im `if (!fulfillmentSet)` oben: So bekommt auch eine
-  // bestehende Installation die Option beim nächsten Seed-Lauf.
+  // Auf derselben Service-Zone, kein eigenes Pickup-Set (docs/abholung-im-laden.md). Eigener Block,
+  // damit auch eine bestehende Installation die Option beim nächsten Lauf bekommt.
   const pickupServiceZoneId = fulfillmentSet.service_zones?.[0]?.id;
   if (pickupServiceZoneId) {
     const existingOptions = await fulfillmentModuleService.listShippingOptions(
@@ -413,8 +333,7 @@ export default async function seedJibbitData({ container }: ExecArgs) {
               pickup: true,
               address: pickupAddress,
             },
-            // Preis 0 für die Währung UND die Region: Medusa wählt den
-            // Regionspreis, wenn es einen gibt, sonst den Währungspreis.
+            // Medusa wählt den Regionspreis, wenn es einen gibt, sonst den Währungspreis.
             prices: [
               { currency_code: CURRENCY, amount: 0 },
               { region_id: region.id, amount: 0 },
@@ -441,7 +360,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
   });
   logger.info("Finished seeding stock location data.");
 
-  // ─── Publishable API Key ─────────────────────────────────────
   logger.info("Seeding publishable API key data...");
   let publishableApiKey: SeedApiKey | null = null;
   const { data } = await query.graph({
@@ -480,7 +398,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
   });
   logger.info("Finished seeding publishable API key data.");
 
-  // ─── Kategorien ──────────────────────────────────────────────
   logger.info("Seeding product data (Headshop-Sortiment)...");
 
   const CATEGORY_NAMES = [
@@ -490,11 +407,8 @@ export default async function seedJibbitData({ container }: ExecArgs) {
     "Kräutermischungen",
   ];
 
-  // ACHTUNG: `productModuleService.listProductCategories()` liefert die Zeilen
-  // OHNE `name` (das Feld ist nicht in der Default-Selektion — `cat.name` ist
-  // null). Ein lokaler Namensvergleich darauf schlägt still fehl und der Seed
-  // lief beim zweiten Lauf in "Product category with handle: papers, already
-  // exists". query.graph selektiert explizit und ist hier die richtige Quelle.
+  // listProductCategories() liefert die Zeilen ohne `name`; ein Vergleich darauf schlüge still
+  // fehl. query.graph wählt das Feld ausdrücklich.
   const { data: existingCategories } = await query.graph({
     entity: "product_category",
     fields: ["id", "name"],
@@ -530,11 +444,7 @@ export default async function seedJibbitData({ container }: ExecArgs) {
     return found.id;
   };
 
-  /**
-   * Sortiment. Alle Preise in CHF als DEZIMALBETRÄGE (4.5 === CHF 4.50).
-   * Keine `images` — für die echten Produktbilder liegen keine Rechte /
-   * URLs vor; die pflegt der Shop-Betreiber im Admin nach.
-   */
+  /** Preise in Franken. Bilder pflegt der Betreiber im Admin nach. */
   const productDefinitions = [
     {
       title: "RAW Classic King Size Slim",
@@ -694,9 +604,7 @@ export default async function seedJibbitData({ container }: ExecArgs) {
     },
   ];
 
-  // Bereits vorhandene Produkte überspringen (Handle ist unique).
-  // Gleicher Fallstrick wie bei den Kategorien → query.graph mit explizitem
-  // Feld statt listProducts().
+  // Gleicher Fallstrick wie bei den Kategorien, darum query.graph.
   const { data: allProducts } = await query.graph({
     entity: "product",
     fields: ["id", "handle"],
@@ -732,7 +640,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
             },
             prices: [
               {
-                // CHF als DEZIMALBETRAG — 4.5 === CHF 4.50
                 amount: variant.price,
                 currency_code: CURRENCY,
               },
@@ -752,7 +659,6 @@ export default async function seedJibbitData({ container }: ExecArgs) {
   }
   logger.info("Finished seeding product data.");
 
-  // ─── Lagerbestände ───────────────────────────────────────────
   logger.info("Seeding inventory levels...");
 
   const { data: inventoryItems } = await query.graph({

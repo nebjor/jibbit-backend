@@ -1,37 +1,21 @@
 /**
- * Abholung im Laden («Abholung im Laden»).
- *
- * Die Abholung ist in Medusa eine gewöhnliche Shipping Option mit Preis 0
- * (flat) auf derselben Service-Zone wie der Versand. Erkannt wird sie NIE am
- * Namen, sondern an drei Markern, die alle dasselbe sagen:
- *
- *   1. `shipping_method.data.pickup === true` — stempelt der Provider beim
- *      Hinzufügen zum Warenkorb (`validateFulfillmentData`, siehe
- *      src/modules/swiss-shipping/service.ts), die Storefront schickt es
- *      zusätzlich mit. Wandert mit der Bestellung mit (completeCart kopiert
- *      `data`), darum der schnellste Weg.
- *   2. `order.metadata.pickup === true` — setzt die Storefront auf den Cart,
- *      Medusa kopiert die Cart-Metadaten auf die Bestellung.
- *   3. Die Shipping Option selbst: `type.code === "pickup"` oder
- *      `metadata.pickup === true`. Das ist die Quelle, falls jemand die Option
- *      im Admin ohne `data` neu anlegt — dafür braucht es eine zweite Abfrage
- *      (`resolvePickup`).
- *
- * Adresse und Abholzeiten stehen in der Shop-Konfiguration (Env), weil die Mails sie
- * brauchen und die Option in der Datenbank nur eine Zeile Freitext trägt. Die
- * Storefront hält dieselben Angaben in `lib/config.ts` (`PICKUP`, `BUSINESS`).
- * Ändert sich eine davon, müssen beide Orte mit — wie beim Versandtarif.
+ * Die Abholung ist eine gewöhnliche Shipping Option mit Preis 0. Erkannt wird sie nie am Namen,
+ * sondern an einem von drei Markern:
+ * 1. `shipping_method.data.pickup === true` (setzt der Provider swiss-shipping, wandert mit der
+ *    Bestellung mit)
+ * 2. `order.metadata.pickup === true` (setzt die Storefront am Cart)
+ * 3. an der Shipping Option selbst `type.code === "pickup"` oder `metadata.pickup === true`, falls
+ *    jemand sie im Admin ohne `data` anlegt
+ * Adresse und Zeiten stehen auch in der Storefront (`lib/config.ts`): bei einer Änderung beide Orte
+ * anpassen.
  */
 
 import type { Logger } from "@medusajs/framework/types"
 
 export const PICKUP_TYPE_CODE = "pickup"
 
-/** Fulfillment-Option des swiss-shipping-Providers, siehe getFulfillmentOptions(). */
+/** Siehe getFulfillmentOptions() in src/modules/swiss-shipping/service.ts. */
 export const PICKUP_FULFILLMENT_OPTION_ID = "swiss-pickup"
-
-// Adresse und Öffnungszeiten kommen aus der Shop-Konfiguration
-// (SHOP_PICKUP_ADDRESS, SHOP_PICKUP_HOURS), siehe ./shop-config.ts.
 
 export interface PickupShippingMethod {
   shipping_option_id?: string | null
@@ -55,7 +39,7 @@ function flag(record: Record<string, unknown> | null | undefined): boolean {
   return value === true || value === "true"
 }
 
-/** Wahr, wenn die Shipping Option die Abholung ist (Marker 1 und 3, ohne Datenbank). */
+/** Marker 1 und 3, ohne Datenbank. */
 export function isPickupShippingOption(option: PickupShippingOptionLike | null | undefined): boolean {
   if (!option) return false
   return (
@@ -66,10 +50,7 @@ export function isPickupShippingOption(option: PickupShippingOptionLike | null |
   )
 }
 
-/**
- * Wahr, wenn die Bestellung (oder der Cart) selbst schon sagt, dass sie
- * abgeholt wird — Marker 1 und 2. Braucht keine Datenbank.
- */
+/** Marker 1 und 2, ohne Datenbank. */
 export function isPickupOrder(order: PickupOrderLike | null | undefined): boolean {
   if (!order) return false
   if (flag(order.metadata)) return true
@@ -85,11 +66,8 @@ interface QueryLike {
 }
 
 /**
- * Abholung ja/nein für eine geladene Bestellung. Erst die Marker an der
- * Bestellung; sagen die nichts, werden die Shipping Options der
- * Versandmethoden nachgeladen (Marker 3). Scheitert die Abfrage, gilt
- * «kein Abholauftrag» — eine Versandmail ist dann falsch beschriftet, aber
- * sie geht raus; nichts hier darf eine Mail verhindern.
+ * Lädt für Marker 3 die Shipping Options nach. Scheitert die Abfrage, gilt «Versand»: Eine falsch
+ * beschriftete Mail ist besser als keine.
  */
 export async function resolvePickup(
   query: QueryLike,

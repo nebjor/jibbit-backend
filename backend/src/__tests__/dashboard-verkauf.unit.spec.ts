@@ -1,8 +1,3 @@
-/**
- * Verkaufs-Dashboard: Definition «bezahlt», Monatsreihe (auch über den
- * Jahreswechsel), Vorzeitraum, leerer Zeitraum, Top-Listen und die GET-Route
- * (mit gefälschtem Container, ohne Datenbank).
- */
 import { GET } from "../api/admin/dashboard/verkauf/route"
 import {
   bestimmeZeitraum,
@@ -264,10 +259,8 @@ describe("GET /admin/dashboard/verkauf", () => {
     expect(res.body.abgeschnitten).toBe(true)
   })
 
-  // Regression Dezember 2026 (Medusa 2.22): Ohne «version» und «items.*» kamen
-  // die Positionen ohne Menge zurück, order.total war nur noch der Versand
-  // (Dashboard: CHF 4.50 statt 47.50 für #5). Die Admin-Bestellliste ergänzt
-  // dieselben Felder. Siehe Kommentar bei BESTELL_FELDER.
+  // Regression: Ohne «version» und «items.*» kamen die Positionen ohne Menge zurück, und
+  // order.total war nur noch der Versand.
   it("fragt «version» und «items.*» ab, damit die Artikelmengen mitkommen", async () => {
     const graph = jest.fn(async () => ({ data: [] }))
     const req: any = { query: { von: "2026-10-01", bis: "2026-10-31" }, scope: { resolve: () => ({ graph }) } }
@@ -284,12 +277,8 @@ describe("GET /admin/dashboard/verkauf", () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Echte Form aus query.graph (Medusa v2, am 2026-10-29 auf api.jibbit.ch
-// beobachtet): total/shipping_total/quantity/amount sind BigNumber-INSTANZEN
-// (Getter `numeric`, `raw.value`, `valueOf()`), kein Feld `value`. Erst die
-// HTTP-Serialisierung (toJSON) macht daraus Zahlen. Anonymisiert.
-// ---------------------------------------------------------------------------
+// Echte Form aus query.graph, anonymisiert: Beträge sind BigNumber-Instanzen (Getter `numeric`,
+// `raw.value`, `valueOf()`) ohne Feld `value`. Erst toJSON macht daraus Zahlen.
 import { BigNumber } from "@medusajs/framework/utils"
 import { betrag, berechneKennzahlen } from "../lib/dashboard-verkauf"
 

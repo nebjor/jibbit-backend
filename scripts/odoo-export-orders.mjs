@@ -1,58 +1,13 @@
 #!/usr/bin/env node
 /**
- * Odoo → jibbit: Bestellungen (sale.order + sale.order.line) exportieren.
- *
- * ⚠ PERSONENDATEN. Siehe Kopf von odoo-export-customers.mjs und
- *   docs/odoo-datenmigration.md.
- *
- * ⚠ DIESER EXPORT WIRD NICHT NACH MEDUSA IMPORTIERT — mit Absicht.
- *
- *   Die historischen Bestellungen bleiben in Odoo. Das ist die Archivinstanz
- *   für Buchhaltung (OR 958f: 10 Jahre Aufbewahrung) und Gewährleistung.
- *
- *   Medusa v2 legt Bestellungen nicht als Datensatz an, sondern als Ergebnis
- *   von Workflows: createOrderWorkflow reserviert Bestand, erzeugt
- *   Payment Collections und Fulfillments und sendet Events. Ein Massenimport
- *   alter Bestellungen würde also Lagerbestände verschieben, Zahlungsaufträge
- *   für längst bezahlte Rechnungen anlegen und Bestätigungsmails auslösen.
- *   Schreibt man stattdessen direkt in die Tabellen, entstehen Bestellungen
- *   ohne Payment Collection und ohne Fulfillment — der Admin zeigt sie an,
- *   jede Aktion darauf läuft ins Leere.
- *
- *   Der Export ist deshalb: Sicherungskopie und Datengrundlage für
- *   Auswertungen (Wer hat wie oft was gekauft? Welche Artikel tragen den
- *   Umsatz?). Für Kundengruppen und Sortimentsentscheidungen im neuen Shop
- *   reicht das.
- *
- * Odoo-Eigenheiten, die hier zählen:
- *
- *  • `state` unterscheidet Angebot von Auftrag:
- *      draft  = Angebotsentwurf        sent  = Angebot verschickt
- *      sale   = bestätigter Auftrag    done  = abgeschlossen (gesperrt)
- *      cancel = storniert
- *    Nur `sale` und `done` sind echte Bestellungen. Angebote und stornierte
- *    Aufträge werden mitexportiert, aber als solche markiert — sonst zählt
- *    jede Auswertung Umsatz mit, den es nie gab.
- *
- *  • sale.order.line enthält auch Zwischenüberschriften und Notizzeilen
- *    (`display_type` = 'line_section' / 'line_note'). Die haben kein Produkt,
- *    keine Menge und keinen Preis — in einer Summe verfälschen sie die
- *    Positionszahl. Sie werden verworfen und nur gezählt. (Ihr Freitext kann
- *    zudem Personendaten enthalten, die nirgends sonst stehen.)
- *
- *  • `partner_id`, `partner_invoice_id` und `partner_shipping_id` sind drei
- *    verschiedene res.partner-Zeilen — der Kunde und seine beiden Adressen.
- *    Exportiert werden die IDs, damit sich die Bestellung gegen partners.json
- *    auflösen lässt.
- *
- * Nutzung:
- *   export ODOO_URL=…  ODOO_DB=…  ODOO_USER=…  ODOO_API_KEY=…
- *   node scripts/odoo-export-orders.mjs [ausgabe-verzeichnis] [optionen]
- *
- * Optionen (ohne Bindestrich):
- *   states=sale,done       nur diese Zustände (Default: alle)
- *   from=2020-01-01        nur Bestellungen ab diesem Datum
- *   confirmed-only         Kurzform für states=sale,done
+ * Exportiert Bestellungen (sale.order) aus Odoo, als Sicherung und für Auswertungen. PERSONENDATEN
+ * (DSG), siehe docs/odoo-datenmigration.md; dort steht auch, warum sie bewusst nicht nach Medusa
+ * importiert werden.
+ *   ODOO_URL=… ODOO_DB=… ODOO_USER=… ODOO_API_KEY=… node scripts/odoo-export-orders.mjs
+ *   [ausgabe-verzeichnis] [states=sale,done] [from=2020-01-01] [confirmed-only]
+ * Nur die Zustände `sale` und `done` sind echte Bestellungen; Angebote und Stornos werden markiert
+ * mitexportiert. sale.order.line enthält auch Überschriften und Notizen (`display_type`); sie
+ * werden verworfen und nur gezählt, ihr Freitext kann Personendaten enthalten.
  */
 
 import { odooConfigFromEnv, createClient, idOf, nameOf, chunk, writeOut } from "./lib/odoo-rpc.mjs"
@@ -120,9 +75,8 @@ const LINE_FIELDS = [
 ]
 
 /**
- * Bewusst NICHT exportiert: `note` (Kundenbemerkung zur Bestellung),
- * `access_token` (Zugriffstoken für das Kundenportal — ein Geheimnis) und
- * alle Anhänge. Siehe DSG-Abschnitt in docs/odoo-datenmigration.md.
+ * Bewusst nicht dabei: `note`, Anhänge und `access_token` (ein Geheimnis: Zugriff auf das
+ * Kundenportal).
  */
 
 async function main() {
@@ -133,7 +87,6 @@ async function main() {
   await client.login()
   console.log(`  angemeldet als uid=${client.uid}`)
 
-  // ─── Domain zusammensetzen ────────────────────────────────────────────────
   const domain = []
 
   const statesArg = FLAGS.has("confirmed-only") ? "sale,done" : VALUES.get("states")
@@ -151,7 +104,6 @@ async function main() {
     domain.push(["date_order", ">=", `${from} 00:00:00`])
   }
 
-  // ─── Bestellungen ─────────────────────────────────────────────────────────
   const orderFields = await client.existingFields("sale.order", ORDER_FIELDS)
   const orders = await client.kw(
     "sale.order",
@@ -165,7 +117,6 @@ async function main() {
     console.warn("  ! Keine Bestellungen gefunden — stimmen states=/from=?")
   }
 
-  // ─── Positionen ───────────────────────────────────────────────────────────
   const lineFields = await client.existingFields("sale.order.line", LINE_FIELDS)
   const orderIds = orders.map((o) => o.id)
   const rawLines = []
@@ -216,7 +167,6 @@ async function main() {
     id: o.id,
     reference: o.name || null,
     state: o.state || null,
-    // Der eine Wert, auf den es bei jeder Auswertung ankommt.
     is_confirmed: CONFIRMED.has(o.state),
     is_quotation: o.state === "draft" || o.state === "sent",
     is_cancelled: o.state === "cancel",
@@ -255,7 +205,7 @@ async function main() {
   console.log("Diese Daten werden NICHT nach Medusa importiert — siehe Kopf dieses Scripts.")
 }
 
-/** Zusammenfassung ohne Personendaten. */
+/** Ohne Personendaten. */
 function summarize(orders, droppedLayoutLines) {
   const byState = {}
   for (const o of orders) {
@@ -279,7 +229,7 @@ function summarize(orders, droppedLayoutLines) {
     cancelled: orders.filter((o) => o.is_cancelled).length,
     line_count: orders.reduce((n, o) => n + o.lines.length, 0),
     dropped_layout_lines: droppedLayoutLines,
-    // Nur über bestätigte Bestellungen — Angebote sind kein Umsatz.
+    // Angebote sind kein Umsatz.
     confirmed_revenue: confirmed.reduce((n, o) => n + (o.amount_total ?? 0), 0),
     distinct_confirmed_customers: perPartner.size,
     repeat_customers: [...perPartner.values()].filter((n) => n > 1).length,

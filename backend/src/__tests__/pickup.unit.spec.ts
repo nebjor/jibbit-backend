@@ -1,8 +1,3 @@
-/**
- * Abholung im Laden: Erkennung ohne Namensvergleich, Stempel des Providers,
- * Bestell- und Abholbereit-Mail.
- */
-
 import {
   PICKUP_FULFILLMENT_OPTION_ID,
   isPickupOrder,
@@ -28,9 +23,8 @@ const PICKUP_ADDRESS_LINES = getShopConfig().pickupAddressLines
 const PICKUP_HOURS = getShopConfig().pickupHours
 const settings = { storeName: "jibbit", backendUrl: "https://api.jibbit.ch" }
 
-// Die Storefront füllt die Lieferadresse einer Abholbestellung mit dem Laden
-// (Medusa verlangt eine Adresse in der Service-Zone) — die Mails dürfen
-// diese Adresse nie als «Lieferadresse» ausgeben.
+// Die Storefront füllt die Lieferadresse einer Abholbestellung mit dem Laden, weil Medusa eine
+// Adresse in der Service-Zone verlangt. Die Mails dürfen sie nie als «Lieferadresse» ausgeben.
 const storeAddress = {
   first_name: "Anna",
   last_name: "Muster",
@@ -186,7 +180,6 @@ describe("Betreiber-Meldung bei Abholung", () => {
     expect(mail.text).not.toContain("(8404 Winterthur)")
     expect(mail.text).toContain("nicht versenden")
     expect(mail.html).toContain("das Fulfillment anlegen")
-    // Die «Lieferadresse» einer Abholung ist der Laden selbst — nicht anzeigen.
     expect(mail.text).not.toContain("Lieferadresse")
     expect(mail.html).not.toContain("Lieferadresse")
 
@@ -206,7 +199,7 @@ describe("Abholbereit-Mail", () => {
   const shipment: ShipmentView = {
     id: "ful_01PICK",
     items: [{ title: "50er Box", quantity: 1, line_item_id: "orli_1" }],
-    // Im Admin eingetragen, obwohl nichts verschickt wird — darf nicht erscheinen.
+    // Im Admin eingetragen, obwohl nichts verschickt wird.
     labels: [{ tracking_number: "99.00.123456.12345678", tracking_url: "#" }],
     delivery_address: storeAddress,
   }

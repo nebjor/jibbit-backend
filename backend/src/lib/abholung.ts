@@ -1,24 +1,9 @@
 /**
- * «Wurde abgeholt» — Abschluss einer Abholbestellung im Admin.
- *
- * Ablauf bei Abholung im Laden (docs/abholung-im-laden.md):
- *
- *   1. Fulfillment anlegen → Abholbereit-Mail (subscribers/order-fulfillment-created.ts).
- *   2. Kundin holt ab → «Wurde abgeholt» (Widget `abholung`, Route
- *      POST /admin/orders/:id/abholung/:fulfillment_id/abgeholt). Das setzt das
- *      Fulfillment mit Medusas eigenem `markOrderFulfillmentAsDeliveredWorkflow`
- *      auf «geliefert» — ohne Umweg über «versendet»: Der Workflow verlangt
- *      kein `shipped_at`, nur ein erfülltes, nicht storniertes, noch nicht
- *      geliefertes Fulfillment.
- *
- * «Als versendet markieren» ist bei Abholbestellungen gesperrt
- * (./abholung-schutz.ts) und im Dashboard ausgeblendet.
- *
- * Diese Datei ist rein (keine Medusa-Laufzeit): Das Admin-Widget importiert sie
- * mit. Laden aus der Datenbank: ./abholung-daten.ts.
+ * «Wurde abgeholt» setzt das Fulfillment direkt auf «geliefert», ohne Umweg über «versendet»;
+ * Medusas Workflow verlangt kein `shipped_at`. Ablauf: docs/abholung-im-laden.md
+ * Ohne Medusa-Laufzeit, weil das Admin-Widget diese Datei importiert.
  */
 
-/** Ein Fulfillment, so weit es für die Abholung zählt. */
 export interface AbholLieferung {
   id: string
   created_at?: string | Date | null
@@ -29,7 +14,7 @@ export interface AbholLieferung {
 
 export interface AbholLage {
   order_id: string
-  /** Nach `resolvePickup` (./pickup.ts), nicht geraten. */
+  /** Nach `resolvePickup` (./pickup.ts). */
   abholung: boolean
   status?: string | null
   canceled_at?: string | Date | null
@@ -41,9 +26,8 @@ export type AbholZustand = "storniert" | "abgeholt" | "offen"
 export const MELDUNG_VERSENDET_GESPERRT = "Abholbestellung: bitte «Wurde abgeholt» benutzen."
 
 /**
- * Storniert geht vor; ein geliefertes Fulfillment ist abgeholt. Ein schon als
- * versendet markiertes (ältere Bestellungen von vor der Sperre) ist noch offen —
- * «Wurde abgeholt» geht dort genauso.
+ * Storniert geht vor. Ein als versendet markiertes Fulfillment (Bestellungen von vor der Sperre)
+ * ist noch offen.
  */
 export function abholZustand(lieferung: AbholLieferung): AbholZustand {
   if (lieferung.canceled_at) return "storniert"
@@ -51,12 +35,11 @@ export function abholZustand(lieferung: AbholLieferung): AbholZustand {
   return "offen"
 }
 
-/** Fulfillments, für die «Wurde abgeholt» angeboten wird. */
 export function offeneAbholungen<T extends AbholLieferung>(lieferungen: readonly T[] | null | undefined): T[] {
   return (lieferungen ?? []).filter((l) => abholZustand(l) === "offen")
 }
 
-/** Nicht stornierte Fulfillments — gibt es keines, ist noch nichts abholbereit. */
+/** Gibt es keines, ist noch nichts abholbereit. */
 export function aktiveLieferungen<T extends AbholLieferung>(lieferungen: readonly T[] | null | undefined): T[] {
   return (lieferungen ?? []).filter((l) => abholZustand(l) !== "storniert")
 }
@@ -65,7 +48,6 @@ export type AbgeholtEntscheid =
   | { ok: true; lieferung: AbholLieferung }
   | { ok: false; art: "not_allowed" | "not_found"; fehler: string }
 
-/** Darf dieses Fulfillment als abgeholt markiert werden? */
 export function entscheideAbgeholt(lage: AbholLage, fulfillmentId: string): AbgeholtEntscheid {
   if (!lage.abholung) {
     return {

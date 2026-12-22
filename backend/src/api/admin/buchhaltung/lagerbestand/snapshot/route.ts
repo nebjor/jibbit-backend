@@ -1,10 +1,6 @@
 /**
- * POST /admin/buchhaltung/lagerbestand/snapshot — speichert den heutigen
- * Lagerbestand (Live-Stand, mit Einstandspreisen) als Stichtags-Schnappschuss.
- *
- * Schreibt NUR eine neue Datei im Buchhaltungs-Verzeichnis
- * (src/lib/buchhaltung-snapshots.ts), nie in die Medusa-Datenbank. Bestehende
- * Schnappschüsse werden nicht verändert. Kein Body nötig.
+ * POST /admin/buchhaltung/lagerbestand/snapshot, ohne Body
+ * Schreibt nur eine neue Datei (src/lib/buchhaltung-snapshots.ts), nie in die Datenbank.
  */
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"

@@ -6,10 +6,6 @@ import {
   setzeBestellEmailZurueck,
 } from "../../../lib/kunden-email-daten"
 
-/**
- * Setzt die neue Adresse auf den ausgewählten (offenen) Bestellungen. Die
- * Auswahl trifft `waehleBestellungen`; dieser Step schreibt nur.
- */
 export const setzeBestellEmailStep = createStep(
   "setze-bestell-email",
   async (input: BestellEmailInput, { container }) => {

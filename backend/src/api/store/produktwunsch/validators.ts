@@ -1,6 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 
-/** Obergrenzen — die Storefront prüft dieselben Werte, aber nur die Route zählt. */
+/** Die Storefront prüft dieselben Werte, aber nur die Route zählt. */
 export const WUNSCH_MAX = 500
 export const EMAIL_MAX = 254
 export const KONTEXT_KATEGORIE_MAX = 120

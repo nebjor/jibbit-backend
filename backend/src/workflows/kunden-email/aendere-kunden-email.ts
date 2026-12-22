@@ -11,14 +11,8 @@ import { setzeBestellEmailStep } from "./steps/setze-bestell-email"
 import { setzeLoginAdresseStep } from "./steps/setze-login-adresse"
 
 /**
- * Korrigiert die E-Mail-Adresse eines Kunden an allen Orten, an denen sie
- * wirkt: Kundendatensatz, Anmeldung (`provider_identity.entity_id`) und offene
- * Bestellungen. Alles oder nichts — scheitert ein Schritt, rollen die
- * vorherigen zurück.
- *
- * Reihenfolge: zuerst prüfen (wirft bei Konflikt, bevor etwas geschrieben
- * ist), dann Kunde, Anmeldung, Bestellungen. Warum drei Orte: siehe
- * src/lib/kunden-email.ts.
+ * Alles oder nichts: Scheitert ein Schritt, rollen die vorherigen zurück. Warum drei Orte:
+ * src/lib/kunden-email.ts
  */
 export const aendereKundenEmailWorkflow = createWorkflow(
   "aendere-kunden-email",

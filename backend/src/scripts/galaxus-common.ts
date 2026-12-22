@@ -1,55 +1,27 @@
 /**
- * Galaxus-Anbindung — gemeinsame, reine Bausteine.
- *
- * Quelle der Spaltennamen: Digitec Galaxus «Provider Data Interface User
- * Guide» v3.0.4 (Stand 21.10.2019), Kapitel 2. Formatregeln aus Kapitel 1.4:
- *
- *   - CSV, Zeichencodierung UTF-8, Trennzeichen Semikolon
- *   - Zeichenketten in doppelten Anführungszeichen; Anführungszeichen im
- *     Text werden verdoppelt («Kings of E-Commerce» → ""Kings of E-Commerce"")
- *   - Dezimalzahlen mit Punkt, ohne Tausendertrennzeichen
- *   - erste Zeile ist die Kopfzeile
- *   - Zeilenumbrüche im Text sind im Windows-Format (CRLF) erlaubt
- *   - die erste Spalte in allen Dateien ist die Artikelnummer des Providers
- *     (ProviderKey); nur im Spezifikationsfile heisst sie «ProductKey»
- *
- * Die Funktionen hier sind bewusst rein (keine Datenbank, kein Dateisystem),
- * damit die Unit-Tests sie direkt füttern können. Den Ist-Zustand aus Medusa
- * holt loadVariantSnapshots(); geschrieben wird in galaxus-export.ts bzw.
- * galaxus-report.ts.
+ * Spaltennamen und Format nach Digitec Galaxus «Provider Data Interface User Guide» v3.0.4
+ * (21.10.2019), Kapitel 1.4 und 2: CSV in UTF-8 mit Semikolon, Text in doppelten Anführungszeichen,
+ * Dezimalpunkt, Umbrüche als CRLF. Die erste Spalte ist überall die Artikelnummer (ProviderKey),
+ * nur im Spezifikationsfile heisst sie «ProductKey».
  */
 
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-// ─── GTIN ───────────────────────────────────────────────────────
-
-/**
- * Gültige GTIN/EAN laut Handbuch: «Ganzzahl (8-14)» — also 8 bis 14 Ziffern,
- * nichts anderes. Eine Prüfziffern-Validierung verlangt das Handbuch nicht;
- * Galaxus prüft die Zuordnung selbst über seine Produktdatenbank.
- */
+/** Laut Handbuch «Ganzzahl (8-14)». Eine Prüfziffern-Prüfung verlangt es nicht. */
 export function isValidGtin(gtin: unknown): gtin is string {
   return typeof gtin === "string" && /^[0-9]{8,14}$/.test(gtin)
 }
-
-// ─── CSV ────────────────────────────────────────────────────────
 
 const SEP = ";"
 const EOL = "\r\n"
 
 /**
- * Eine Zelle:
- *   - string        → in Anführungszeichen, " verdoppelt, Umbrüche → CRLF
- *   - number        → unformatiert mit Dezimalpunkt (String(n))
- *   - { raw }       → wörtlich übernommen — für formatierte Dezimalzahlen
- *                     («0.0», «1.40») und für GTINs, deren führende Nullen
- *                     erhalten bleiben müssen, ohne als Text zu gelten
- *   - null/undefined → leer
+ * `{ raw }` wird wörtlich übernommen: für formatierte Dezimalzahlen («1.40») und für GTINs, deren
+ * führende Nullen erhalten bleiben müssen.
  */
 export type Cell = string | number | null | undefined | { raw: string }
 
-/** n.toFixed(places) als unquotierte Zahl — z.B. Preise mit 2 Nachkommastellen. */
 export function decimal(n: number, places: number): { raw: string } {
   return { raw: n.toFixed(places) }
 }
@@ -76,41 +48,31 @@ export function toCsv(columns: string[], rows: Record<string, Cell>[]): string {
   return lines.join(EOL) + EOL
 }
 
-// ─── Ist-Zustand einer Variante ─────────────────────────────────
-
 export type VariantSnapshot = {
   handle: string
   productTitle: string
   variantTitle: string
   status: string
   sku: string | null
-  /** GTIN/EAN — Medusa-Feld `variant.ean`. */
+  /** Medusa-Feld `variant.ean`. */
   ean: string | null
-  /** Verpackungsgewicht in Gramm — Medusa-Feld `variant.weight`. */
+  /** Verpackungsgewicht, Medusa-Feld `variant.weight`. */
   weightG: number | null
-  /** Marke — Produkt-Metadatum `brand`. */
+  /** Produkt-Metadatum `brand`. */
   brand: string | null
   category: string | null
   subtitle: string | null
   description: string | null
-  /** Erstes Bild wird MainImageURL, der Rest ImageURL_1..n. */
+  /** Das erste Bild wird MainImageURL, der Rest ImageURL_1..n. */
   imageUrls: string[]
-  /** CHF-Basispreis für Menge 1 (Endpreis; keine Preislisten-Aktionen). */
+  /** CHF-Endpreis für Menge 1, ohne Aktionen aus Preislisten. */
   price: number | null
-  /** Verfügbarer Bestand; null = unbekannt (manage_inventory aus / kein Level). */
+  /** null = unbekannt (manage_inventory aus oder kein Level). */
   stock: number | null
   unitsPerPack: number | null
 }
 
-/**
- * Pflichtangaben je Variante, ohne die Galaxus die Zeile nicht annimmt.
- * Rückgabe: menschenlesbare Liste dessen, was fehlt — leer heisst lieferfähig.
- *
- * Grundlage (Handbuch v3.0.4): Gtin, BrandName, ProductCategory, WeightG,
- * ProductTitle, LongDescription (Stammdaten); MainImageURL (Medien);
- * SalesPrice inkl./exkl. MwSt (Preisdaten, Händler);
- * QuantityOnStock (Bestandesdaten).
- */
+/** Ohne diese Angaben nimmt Galaxus die Zeile nicht an. Leer heisst lieferfähig. */
 export function fehlendeFelder(s: VariantSnapshot): string[] {
   const fehlt: string[] = []
   if (s.status !== "published") {
@@ -148,12 +110,7 @@ export function fehlendeFelder(s: VariantSnapshot): string[] {
   return fehlt
 }
 
-// ─── Export-Dateien bauen ───────────────────────────────────────
-
-/**
- * Galaxus «Brief» (ShipmentType 1) geht laut Handbuch Anhang 3.1.1 bis
- * 1000 g. Ohne Gewicht gilt Paket.
- */
+/** «Brief» (ShipmentType 1) geht laut Handbuch Anhang 3.1.1 bis 1000 g. Ohne Gewicht gilt Paket. */
 export const LETTER_MAX_WEIGHT_G = 1000
 
 export type AusgeschlosseneVariante = {
@@ -164,22 +121,19 @@ export type AusgeschlosseneVariante = {
 }
 
 export type GalaxusExport = {
-  /** Stammdaten + Medien in einer Datei (Datenaufteilung Option 2, Kap. 1.3.2). */
+  /** Stammdaten und Medien in einer Datei (Datenaufteilung Option 2, Kap. 1.3.2). */
   productData: string
   priceData: string
   stockData: string
   specificationData: string
-  /** Varianten, die NICHT in den Dateien stehen, samt Begründung. */
   ausgeschlossen: AusgeschlosseneVariante[]
-  /** Anzahl exportierter Varianten (Zeilen in ProductData). */
   exportiert: number
 }
 
 export type GalaxusExportOptions = {
   /**
-   * Auch unvollständige Varianten aufnehmen (leere Pflichtzellen) — nur zum
-   * Sichten des Formats, nicht zum Hochladen. Varianten ohne SKU bleiben
-   * immer draussen: ohne ProviderKey ist keine Zeile referenzierbar.
+   * Leere Pflichtzellen zulassen, nur zum Sichten. Varianten ohne SKU bleiben immer draussen, ihre
+   * Zeile wäre nicht referenzierbar.
    */
   mitLuecken?: boolean
 }
@@ -207,9 +161,7 @@ export function buildGalaxusExport(
 
   rows.sort((a, b) => (a.sku ?? "").localeCompare(b.sku ?? ""))
 
-  // ── Stammdaten (inkl. Medienspalten) ──────────────────────────
-  // Optionale Spalten, die wir nie füllen könnten, werden laut Kap. 1.5
-  // weggelassen statt leer mitgeliefert.
+  // Optionale Spalten, die wir nie füllen könnten, werden laut Kap. 1.5 weggelassen.
   const maxExtraImages = Math.max(
     0,
     ...rows.map((s) => Math.max(0, s.imageUrls.length - 1))
@@ -234,8 +186,7 @@ export function buildGalaxusExport(
   const productRows = rows.map((s) => {
     const row: Record<string, Cell> = {
       ProviderKey: s.sku,
-      // GTIN ist laut Handbuch eine Ganzzahl — unquotiert, führende Nullen
-      // bleiben über den Roh-Wert erhalten.
+      // Laut Handbuch eine Ganzzahl, also ohne Anführungszeichen.
       Gtin: isValidGtin(s.ean) ? { raw: s.ean } : null,
       BrandName: s.brand,
       ProductCategory: s.category,
@@ -253,12 +204,9 @@ export function buildGalaxusExport(
     return row
   })
 
-  // ── Preisdaten ────────────────────────────────────────────────
-  // Der Betreiber ist nicht mehrwertsteuerpflichtig: die gepflegten Preise
-  // sind Endpreise ohne ausgewiesene MwSt. Deshalb VatRatePercentage 0.0
-  // und SalesPriceExcludingVat == SalesPriceIncludingVat. Ob Galaxus das
-  // für Händler so akzeptiert, muss der Betreiber schriftlich klären —
-  // siehe nebjor/jibbit-internal (privat), galaxus-marktplatz.md.
+  // Der Betreiber ist nicht mehrwertsteuerpflichtig, darum VatRatePercentage 0.0 und gleiche Preise
+  // mit und ohne MwSt. Ob Galaxus das akzeptiert, muss er schriftlich klären, siehe
+  // nebjor/jibbit-internal (privat), galaxus-marktplatz.md.
   const priceColumns = [
     "ProviderKey",
     "VatRatePercentage",
@@ -274,7 +222,6 @@ export function buildGalaxusExport(
     Currency: "CHF",
   }))
 
-  // ── Bestandesdaten ────────────────────────────────────────────
   const stockColumns = [
     "ProviderKey",
     "QuantityOnStock",
@@ -293,10 +240,8 @@ export function buildGalaxusExport(
         : 2,
   }))
 
-  // ── Spezifikationen ───────────────────────────────────────────
-  // Laut Kap. 2.5 müssen ALLE Spalten (auch die leeren Sprachspalten)
-  // vorhanden sein, die Datei ist nach ProductKey sortiert, und die
-  // Artikelnummer heisst hier «ProductKey».
+  // Laut Kap. 2.5 müssen alle Spalten vorhanden sein, auch leere, und die Datei ist nach ProductKey
+  // sortiert.
   const specColumns = [
     "ProductKey",
     "SpecificationKey",
@@ -342,14 +287,8 @@ export function buildGalaxusExport(
   }
 }
 
-// ─── Ist-Zustand aus Medusa laden ───────────────────────────────
-
 const CURRENCY = "chf"
 
-/**
- * Alle Varianten mit dem, was Galaxus braucht, aus der Datenbank lesen —
- * die Exporte entstehen aus den echten Medusa-Daten.
- */
 export async function loadVariantSnapshots(
   container: MedusaContainer
 ): Promise<VariantSnapshot[]> {
@@ -399,8 +338,7 @@ export async function loadVariantSnapshots(
   const snapshots: VariantSnapshot[] = []
 
   for (const p of products as any[]) {
-    // Bilderreihenfolge: Thumbnail zuerst (freigestellte Frontalansicht als
-    // MainImage), danach die übrigen Bilder ohne Duplikat.
+    // Thumbnail zuerst: Die freigestellte Frontalansicht wird MainImage.
     const urls: string[] = (p.images ?? [])
       .map((i: any) => i?.url)
       .filter(Boolean)

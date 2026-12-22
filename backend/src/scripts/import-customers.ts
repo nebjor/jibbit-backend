@@ -1,70 +1,13 @@
 /**
- * Legt die aus Odoo exportierten Kunden in Medusa an — Kunde plus Adressen.
- *
- * PROBELAUF IST DER NORMALFALL — ohne das Wort `schreiben` wird nur gezählt
- * (Hintergrund: script-args.ts):
- *
- *   node scripts/odoo-export-customers.mjs ../odoo-export
- *   cd backend
- *   npx medusa exec ./src/scripts/import-customers.ts \
- *     ../odoo-export/partners.json country=ch
- *
- * Anlegen — `schreiben` als ERSTES Argument gleich nach dem Script-Pfad:
- *
- *   npx medusa exec ./src/scripts/import-customers.ts schreiben \
- *     ../odoo-export/partners.json country=ch
- *
- * Argumente OHNE Bindestrich-Präfix — `medusa exec` lehnt unbekannte Optionen
- * ab, siehe script-args.ts. Unbekannte oder vertippte Argumente brechen den
- * Lauf ab, bevor etwas gelesen oder geschrieben wird.
- *
- * Optionen:
- *   schreiben           wirklich anlegen. Ohne dieses Wort: Probelauf.
- *   dry-run             ausdrücklicher Probelauf — ohne Wirkung, bleibt erlaubt
- *   country=<code>      Ländercode für Adressen, denen Odoo keines mitgibt
- *                       (für jibbit: ch). Ohne die Option fallen solche
- *                       Adressen weg — der Kunde wird trotzdem angelegt.
- *   include-inactive    archivierte Odoo-Partner ebenfalls anlegen
- *   include-non-customers   auch Partner mit customer_rank = 0
- *                       (Lieferanten, Mitarbeiter — normalerweise falsch)
- *   limit=<n>           höchstens n Kunden anlegen, für einen ersten Test
- *
- * ─── Idempotenz ─────────────────────────────────────────────────────────────
- *
- * Abgeglichen wird über die E-Mail-Adresse, kleingeschrieben und getrimmt.
- * Ein zweiter Lauf legt nichts doppelt an. Kunden, die es schon gibt, werden
- * NICHT überschrieben: nachträgliche Korrekturen im Medusa-Admin würden sonst
- * bei jedem Lauf wieder von den Odoo-Daten zugedeckt. Fehlen einem bereits
- * importierten Kunden alle Adressen (abgebrochener Lauf), werden nur diese
- * nachgetragen.
- *
- * ─── Passwörter ─────────────────────────────────────────────────────────────
- *
- * Passwörter werden NICHT migriert und können es auch nicht: Odoo hasht mit
- * PBKDF2 (passlib), Medusas emailpass-Provider mit scrypt. Ein Hash lässt sich
- * nicht umrechnen.
- *
- * Die Kunden entstehen deshalb mit `has_account = false` und ohne
- * auth_identity. ANNAHME, die ein anderer Agent umsetzt: der Shop bietet
- * „Passwort vergessen" so an, dass es auch für diese Kunden funktioniert.
- * Das ist NICHT der Standardablauf von Medusa —
- * generateResetPasswordTokenWorkflow verlangt eine bestehende
- * provider_identity und tut ohne sie stillschweigend nichts (die Route
- * antwortet trotzdem mit 201, damit sie keine Konten verrät). Ohne diesen
- * Umbau kommt ein importierter Kunde nicht an sein Konto.
- *
- * Achtung für den Betreiber: Medusas Unique-Index geht über
- * (email, has_account). Registriert sich ein importierter Kunde ganz normal
- * neu, entsteht eine ZWEITE Kundenzeile mit has_account = true — die
- * importierten Adressen hängen dann an der ersten. Zusammenführen lassen sich
- * die beiden über metadata.odoo_partner_id.
- *
- * ─── Datenschutz ────────────────────────────────────────────────────────────
- *
- * Dieses Script gibt keine Namen, E-Mail-Adressen oder Anschriften aus —
- * weder im Probelauf noch in der Zusammenfassung. Berichtet werden Zahlen und
- * Odoo-IDs; über die IDs findet der Betreiber den Datensatz in Odoo wieder.
- * Log-Dateien sind sonst schnell die unauffälligste Kopie der Kundendatenbank.
+ * Legt die aus Odoo exportierten Kunden mit Adressen an. Ablauf und Optionen:
+ * docs/odoo-datenmigration.md
+ *   npx medusa exec ./src/scripts/import-customers.ts schreiben ../odoo-export/partners.json
+ *   country=ch
+ * Ohne `schreiben` ein Probelauf, siehe script-args.ts.
+ * Abgeglichen wird über die E-Mail. Bestehende Kunden werden nicht überschrieben, sonst deckte
+ * jeder Lauf Korrekturen aus dem Admin wieder zu.
+ * Die Kunden haben danach noch keine Anmeldung: anschliessend muss prepare-odoo-logins.ts laufen.
+ * Ausgegeben werden nur Zahlen und Odoo-IDs, nie Personendaten (DSG).
  */
 
 import { readFileSync } from "node:fs"
@@ -84,7 +27,7 @@ import {
   planCustomerImport,
 } from "./odoo-customer-mapping"
 
-/** Medusa legt intern pro Kunde mehrere Zeilen an — kleine Häppchen. */
+/** Medusa legt intern pro Kunde mehrere Zeilen an. */
 const BATCH = 50
 
 export default async function importCustomers({ container, args }: ExecArgs) {
@@ -93,7 +36,6 @@ export default async function importCustomers({ container, args }: ExecArgs) {
 
   const opts = parseScriptArgs(args)
 
-  // Modus und Argumente ZUERST — ohne `schreiben` bleibt alles ein Probelauf.
   const mode = resolveRunMode(
     opts,
     {
@@ -144,7 +86,6 @@ export default async function importCustomers({ container, args }: ExecArgs) {
     return
   }
 
-  // ─── Bestand in Medusa ────────────────────────────────────────────────────
   const { data: existingCustomers } = await query.graph({
     entity: "customer",
     fields: ["id", "email", "metadata", "addresses.id"],
@@ -163,14 +104,12 @@ export default async function importCustomers({ container, args }: ExecArgs) {
     if (!key) {
       continue
     }
-    // Bei (email, has_account)-Dubletten gewinnt die erste Zeile; für den
-    // Abgleich reicht „diese E-Mail ist schon vergeben".
+    // Bei (email, has_account)-Dubletten gewinnt die erste Zeile; für den Abgleich reicht das.
     if (!byEmail.has(key)) {
       byEmail.set(key, c)
     }
   }
 
-  // ─── Plan rechnen ─────────────────────────────────────────────────────────
   const plan = planCustomerImport(partners, {
     existingEmails: byEmail.keys(),
     includeInactive: opts.flag("include-inactive"),
@@ -210,8 +149,7 @@ export default async function importCustomers({ container, args }: ExecArgs) {
   }
 
   if (s.skipped_no_email || s.skipped_unusable_email) {
-    // IDs statt Namen: damit der Betreiber die Fälle in Odoo nachschlagen kann,
-    // ohne dass Personendaten im Log landen.
+    // IDs statt Namen: keine Personendaten im Log.
     const mailless = plan.skipped.filter(
       (x) => x.reason === "ohne-email" || x.reason === "email-unbrauchbar"
     )
@@ -239,9 +177,8 @@ export default async function importCustomers({ container, args }: ExecArgs) {
     toCreate = toCreate.slice(0, limit)
   }
 
-  // ─── Nachzügler: Adressen für bereits importierte Kunden ──────────────────
-  // Ein abgebrochener Lauf kann Kunden ohne Adressen hinterlassen haben.
-  // Nur solche werden ergänzt — und nur, wenn sie aus diesem Import stammen.
+  // Ein abgebrochener Lauf kann Kunden ohne Adressen hinterlassen haben. Nur solche aus diesem
+  // Import werden ergänzt.
   const addressBacklog: { customerId: string; customer: PlannedCustomer }[] = []
   for (const planned of plan.existing) {
     const found = byEmail.get(planned.email)
@@ -284,7 +221,6 @@ export default async function importCustomers({ container, args }: ExecArgs) {
     return
   }
 
-  // ─── Schreiben ────────────────────────────────────────────────────────────
   let created = 0
   let createdAddresses = 0
 
@@ -297,7 +233,7 @@ export default async function importCustomers({ container, args }: ExecArgs) {
           last_name: c.last_name,
           company_name: c.company_name,
           phone: c.phone,
-          // has_account bleibt false — es gibt keine auth_identity, siehe Kopf.
+          // has_account bleibt false: Es gibt keine auth_identity.
           metadata: c.metadata,
           addresses: c.addresses.map(toAddressInput),
         })),
@@ -361,7 +297,6 @@ function countryHistogram(customers: PlannedCustomer[]): Record<string, number> 
   return out
 }
 
-/** Lange ID-Listen kürzen, damit das Log lesbar bleibt. */
 function formatIds(ids: number[], max = 40): string {
   if (ids.length <= max) {
     return ids.join(", ")

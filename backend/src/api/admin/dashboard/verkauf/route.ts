@@ -1,10 +1,6 @@
 /**
- * GET /admin/dashboard/verkauf?von=&bis= — Kennzahlen für die Seite «Verkauf».
- *
- * Auth: Admin-Routen sind standardmässig geschützt. Rein lesend.
- * Lädt Bestellungen von Vorzeitraum-Beginn bis Zeitraum-Ende seitenweise
- * (100 pro Seite, höchstens MAX_BESTELLUNGEN) und wertet sie in
- * src/lib/dashboard-verkauf.ts aus (Definition «bezahlt» dort).
+ * GET /admin/dashboard/verkauf?von=&bis=
+ * Lädt auch den Vorzeitraum, höchstens MAX_BESTELLUNGEN.
  */
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"

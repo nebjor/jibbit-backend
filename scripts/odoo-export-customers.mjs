@@ -1,51 +1,14 @@
 #!/usr/bin/env node
 /**
- * Odoo → jibbit: Kunden (res.partner) exportieren.
- *
- * ⚠ PERSONENDATEN. Die Ausgabe fällt unter das Schweizer DSG. Sie gehört
- *   nicht ins Repository (siehe .gitignore), nicht in ein Ticket und nicht in
- *   einen Chat. Aufbewahrung und Löschung: docs/odoo-datenmigration.md.
- *
- * Warum ein eigenes Script und nicht ein Zweig in odoo-export.mjs:
- * Der Preis-Export läuft mehrmals, während man Staffeln zurechtrückt. Kunden
- * zieht man einmal, kurz vor dem Umzug. Beides in einem Lauf zu bündeln hiesse,
- * bei jedem Preisexperiment eine Kopie der Kundendatei anzulegen.
- *
- * Was Odoo hier schwierig macht — und wie dieses Script damit umgeht:
- *
- *  • res.partner ist EIN Modell für alles: Firmen, Privatpersonen,
- *    Ansprechpartner, Rechnungs- und Lieferadressen, Lieferanten, Mitarbeiter.
- *    Unterschieden wird über `is_company`, `parent_id` und `type`.
- *    → Exportiert werden per Default nur Partner mit `customer_rank > 0`
- *      plus deren Unterkontakte (Adressen haben selbst Rang 0).
- *
- *  • `country_id` kommt als [17, "Switzerland"]. Der Name ist sprachabhängig
- *    und für Medusa wertlos — gebraucht wird der ISO-Code "CH". Deshalb wird
- *    res.country einmal gelesen und id → code aufgelöst. Dasselbe für
- *    res.country.state.
- *
- *  • Archivierte Partner (`active = false`) sind in Odoo unsichtbar, stehen
- *    aber noch an alten Bestellungen. Sie werden mitexportiert und markiert;
- *    der Import lässt sie standardmässig liegen.
- *
- * Die Zuordnung „welcher Partner wird ein Medusa-Kunde, welcher nur eine
- * Adresse" passiert NICHT hier, sondern beim Import
- * (backend/src/scripts/odoo-customer-mapping.ts) — dort ist sie testbar,
- * ohne dass eine Odoo-Instanz laufen muss.
- *
- * Voraussetzungen: Node 20+ (globales fetch). Keine npm-Abhängigkeiten.
- *
- * Nutzung:
- *   export ODOO_URL=https://jibbit.ch
- *   export ODOO_DB=jibbit
- *   export ODOO_USER=…
- *   export ODOO_API_KEY=…            # Odoo Online: API-Key, nicht das Passwort
- *   node scripts/odoo-export-customers.mjs [ausgabe-verzeichnis] [optionen]
- *
- * Optionen (ohne Bindestrich, wie bei den Medusa-Scripten):
- *   all-partners       auch Partner ohne customer_rank exportieren
- *                      (Lieferanten, Mitarbeiter — normalerweise unerwünscht)
- *   skip-archived      archivierte Partner gar nicht erst holen
+ * Exportiert Kunden (res.partner) aus Odoo. Ablauf, Optionen und Löschfristen:
+ * docs/odoo-datenmigration.md
+ * PERSONENDATEN (DSG): Die Ausgabe gehört nicht ins Repository, nicht in ein Ticket und nicht in
+ * einen Chat.
+ *   ODOO_URL=… ODOO_DB=… ODOO_USER=… ODOO_API_KEY=… node scripts/odoo-export-customers.mjs
+ *   [ausgabe-verzeichnis] [all-partners] [skip-archived]
+ * Archivierte Partner stehen noch an alten Bestellungen, darum werden sie mitexportiert und
+ * markiert. Welcher Partner Kunde wird und welcher nur Adresse, entscheidet erst der Import
+ * (backend/src/scripts/odoo-customer-mapping.ts).
  */
 
 import {
@@ -103,10 +66,8 @@ const PARTNER_FIELDS = [
 ]
 
 /**
- * Bewusst NICHT exportiert: `comment` (interne Notizen zum Kunden),
- * `website`, `image_*`, `bank_ids`. Freitextnotizen enthalten erfahrungsgemäss
- * Gesundheits- und Bonitätsangaben — Daten, die Medusa nicht braucht und die
- * nach DSG besonders heikel sind. Wer sie braucht, findet sie in Odoo.
+ * Bewusst nicht dabei: `comment`, `website`, `image_*`, `bank_ids`. Notizen enthalten oft
+ * Gesundheits- und Bonitätsangaben, die nach DSG besonders heikel sind.
  */
 
 async function main() {
@@ -120,10 +81,7 @@ async function main() {
   const fields = await client.existingFields("res.partner", PARTNER_FIELDS)
   const hasRank = fields.includes("customer_rank")
 
-  // ─── 1) Wer ist Kunde? ────────────────────────────────────────────────────
-  // Odoo 13+ markiert Kunden über customer_rank (> 0 = hat schon bestellt oder
-  // wurde als Kunde angelegt). Ohne das Feld — oder mit all-partners — bleibt
-  // nur „alles nehmen".
+  // customer_rank > 0 heisst: hat bestellt oder wurde als Kunde angelegt (ab Odoo 13).
   const activeTest = { active_test: false }
   const domain =
     FLAGS.has("all-partners") || !hasRank ? [] : [["customer_rank", ">", 0]]
@@ -143,10 +101,8 @@ async function main() {
   )
   console.log(`Kundenpartner: ${partners.length}`)
 
-  // ─── 2) Unterkontakte nachladen ───────────────────────────────────────────
-  // Rechnungs- und Lieferadressen hängen als eigene res.partner-Zeilen unter
-  // dem Kunden und haben selbst customer_rank = 0. Ohne diesen zweiten Zug
-  // fehlen im Export genau die Adressen, die wir eigentlich wollen.
+  // Rechnungs- und Lieferadressen sind eigene Zeilen mit customer_rank = 0; ohne diesen zweiten Zug
+  // fehlten sie.
   if (domain.length) {
     const ids = new Set(partners.map((p) => p.id))
     const children = []
@@ -170,7 +126,6 @@ async function main() {
     console.log(`Archivierte übersprungen: ${before - partners.length}`)
   }
 
-  // ─── 3) Länder- und Kantonscodes auflösen ─────────────────────────────────
   const countries = await loadCountryCodes(client)
   const states = await loadStateCodes(client)
 
@@ -210,7 +165,6 @@ async function main() {
     write_date: p.write_date || null,
   }))
 
-  // ─── 4) Schreiben ─────────────────────────────────────────────────────────
   await writeOut(OUT_DIR, "partners.json", normalized, { personal: true })
   await writeOut(OUT_DIR, "partners-summary.json", summarize(normalized))
 
@@ -229,10 +183,7 @@ async function main() {
   }
 }
 
-/**
- * Zusammenfassung OHNE Personendaten — nur Zahlen und Odoo-IDs.
- * Diese Datei darf man gefahrlos anschauen, weiterreichen und aufheben.
- */
+/** Ohne Personendaten, nur Zahlen und Odoo-IDs. Diese Datei darf man weiterreichen und aufheben. */
 function summarize(rows) {
   const byType = {}
   for (const r of rows) {
@@ -269,8 +220,7 @@ function summarize(rows) {
       .length,
     by_type: byType,
     by_country: byCountry,
-    // IDs sind für sich genommen keine Personendaten, helfen aber beim
-    // Nachschlagen in Odoo, wenn beim Import etwas auffällt.
+    // Zum Nachschlagen in Odoo.
     archived_ids: rows.filter((r) => !r.active).map((r) => r.id),
   }
 }

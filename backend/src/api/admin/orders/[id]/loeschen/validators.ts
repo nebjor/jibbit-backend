@@ -1,10 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 
-/**
- * `bestaetigung` ist die Bestellnummer als Text (so tippt sie der Benutzer);
- * ob sie stimmt, prüft src/lib/bestellung-loeschen.ts. `vorschau` rechnet nur
- * und schreibt nichts — der Dialog zeigt damit die Folgen vor dem Löschen.
- */
+/** Ob `bestaetigung` stimmt, prüft src/lib/bestellung-loeschen.ts. `vorschau` schreibt nichts. */
 export const PostBestellungLoeschenSchema = z.object({
   bestaetigung: z.string().max(40),
   zahlung_erstatten: z.boolean().optional().default(false),

@@ -1,14 +1,7 @@
 /**
- * Öffentliche Adressen von Storefront (STORE_URL) und Backend
- * (MEDUSA_BACKEND_URL). Reine Logik ohne @medusajs-Importe.
- *
- * Aus ihnen entstehen die Rücksprung-Adressen von zahls.ch, die Bild-URLs in
- * der Datenbank und die Links in den E-Mails. Lokal fallen sie auf localhost
- * zurück, damit `medusa develop` ohne .env startet. In Produktion bricht
- * medusa-config.ts den Start ab, wenn eine fehlt oder auf die Maschine selbst
- * zeigt (`publicUrlProblems`): sonst landen Kunden nach dem Bezahlen auf
- * localhost, und Bild-URLs mit localhost lassen sich nachträglich nicht mehr
- * korrigieren.
+ * In Produktion bricht medusa-config.ts den Start ab, wenn eine Adresse fehlt oder auf die Maschine
+ * selbst zeigt: Sonst landen Kunden nach dem Bezahlen auf localhost, und Bild-URLs in der Datenbank
+ * lassen sich nachträglich nicht korrigieren.
  */
 
 export type PublicUrlName = "STORE_URL" | "MEDUSA_BACKEND_URL"
@@ -20,10 +13,7 @@ const LOCAL_DEFAULTS: Record<PublicUrlName, string> = {
   MEDUSA_BACKEND_URL: "http://localhost:9000",
 }
 
-/**
- * Hostnamen, die nur auf der Maschine selbst bzw. im Docker-Netz gelten.
- * `medusa` ist der Dienstname im docker-compose.yml.
- */
+/** `medusa` ist der Dienstname im docker-compose.yml. */
 export const LOOPBACK_HOSTS: readonly string[] = [
   "localhost",
   "127.0.0.1",
@@ -33,16 +23,12 @@ export const LOOPBACK_HOSTS: readonly string[] = [
   "medusa",
 ]
 
-/** Die Adresse ohne abschliessenden Schrägstrich; ohne Wert die lokale Vorgabe. */
+/** Ohne abschliessenden Schrägstrich. */
 export function publicUrl(name: PublicUrlName, env: PublicUrlEnv = process.env): string {
   const value = env[name]?.trim() || LOCAL_DEFAULTS[name]
   return value.replace(/\/+$/, "")
 }
 
-/**
- * Was an den Adressen für einen Betrieb im Internet nicht stimmt. Leer, wenn
- * beide gesetzt sind, http(s) verwenden und nicht auf diese Maschine zeigen.
- */
 export function publicUrlProblems(env: PublicUrlEnv = process.env): string[] {
   const problems: string[] = []
   for (const name of Object.keys(LOCAL_DEFAULTS) as PublicUrlName[]) {

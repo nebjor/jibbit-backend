@@ -1,15 +1,6 @@
 /**
- * Tests für den Inhalt der Passwort-zurücksetzen-E-Mail.
- *
- * Der Kern ist nicht die Formulierung, sondern zwei Eigenschaften, die man
- * einer E-Mail nicht ansieht:
- *
- *   - Der Link wird aus der konfigurierten STORE_URL gebaut und aus nichts
- *     anderem. Ein aus dem Host-Header gebauter Link wäre eine Einladung,
- *     sich das Reset-Token per echter E-Mail von uns zuschicken zu lassen.
- *   - Der Text verrät nicht, ob das Konto aus dem Odoo-Import stammt. Stünde
- *     der Umzugshinweis nur in den E-Mails an migrierte Konten, wäre die
- *     E-Mail selbst das Unterscheidungsmerkmal.
+ * Zwei Eigenschaften, die man der Mail nicht ansieht: Der Link kommt nur aus STORE_URL, nie aus dem
+ * Host-Header, und der Text verrät nicht, ob das Konto aus dem Odoo-Import stammt.
  */
 
 import {
@@ -72,8 +63,7 @@ describe("renderPasswordResetEmail", () => {
   }
 
   it("nennt dieselbe Frist, die Medusa tatsächlich durchsetzt", () => {
-    // Medusa kodiert expiresIn: "15m" fest in
-    // generateResetPasswordTokenWorkflow. Ändert sich das, muss der Text mit.
+    // Medusa setzt expiresIn: "15m" fest. Ändert sich das, muss der Text mit.
     expect(RESET_TOKEN_TTL_MINUTES).toBe(15)
     const mail = renderPasswordResetEmail(base)
     expect(mail.text).toContain("15 Minuten")
@@ -88,8 +78,7 @@ describe("renderPasswordResetEmail", () => {
   })
 
   it("ist wortgleich, ob mit oder ohne Odoo-Vorgeschichte", () => {
-    // Es gibt hier bewusst keinen Parameter "migriert". Der Umzugshinweis
-    // steht in jeder dieser E-Mails.
+    // Bewusst kein Parameter "migriert": Der Umzugshinweis steht in jeder Mail.
     const mail = renderPasswordResetEmail(base)
     expect(mail.text).toContain("früheren Shop")
     expect(mail.html).toContain("früheren Shop")

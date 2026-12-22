@@ -14,15 +14,8 @@ import { aendereKundenEmailWorkflow } from "../../../../../workflows/kunden-emai
 import { PostKundenEmailBody } from "./validators"
 
 /**
- * POST /admin/customers/:id/email — E-Mail-Adresse eines Kunden korrigieren.
- *
- * Nur für angemeldete Admin-Benutzer: Medusa legt die Authentifizierung auf
- * alles unter /admin, auch auf eigene Routen. Eine Store-Route gibt es
- * bewusst nicht.
- *
- * Die neue Adresse kommt im BODY, auch für die Vorschau (`vorschau: true`) —
- * in einer URL stünde sie im Zugriffslog. Aus demselben Grund nennt der
- * Logeintrag nur IDs.
+ * POST /admin/customers/:id/email. Eine Store-Route gibt es bewusst nicht.
+ * Die neue Adresse kommt auch für die Vorschau im Body: In einer URL stünde sie im Zugriffslog.
  */
 
 function antwort(plan: KundenEmailPlan, extra: Record<string, unknown>) {
@@ -69,8 +62,7 @@ export async function POST(
       `Bestellungen: ${plan.bestellung_ids.length}.`
   )
 
-  // Mitteilung nur an die NEUE Adresse. sendEmail wirft nie; klemmt der
-  // Mailserver, bleibt die Korrektur trotzdem gespeichert.
+  // Nur an die neue Adresse. Klemmt der Mailserver, bleibt die Korrektur gespeichert.
   let benachrichtigt = false
   if (benachrichtigen) {
     const vorname = await req.scope

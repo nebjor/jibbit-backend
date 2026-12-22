@@ -1,8 +1,3 @@
-/**
- * Datenbankzugriff der Buchhaltungs-Berichte (query.graph, rein lesend).
- * Die Auswertung selbst steht in buchhaltung.ts. Alle Abfragen laufen
- * seitenweise (SEITENGROESSE = 100) mit fester Sortierung.
- */
 import { BESTELL_FELDER, SEITENGROESSE } from "./dashboard-verkauf"
 import {
   BUCHHALTUNG_ZUSATZFELDER,
@@ -13,14 +8,14 @@ import {
   RohVariante,
 } from "./buchhaltung"
 
-/** Obergrenze je Abfrage, damit eine Fehlkonfiguration den Speicher nicht sprengt. */
+/** Damit eine Fehlkonfiguration den Speicher nicht sprengt. */
 export const MAX_ZEILEN = 20_000
 
 type QueryLike = {
   graph: (args: any) => Promise<{ data: any[] }>
 }
 
-/** Lädt eine ganze Entität seitenweise; `abgeschnitten`, wenn MAX_ZEILEN erreicht. */
+/** `abgeschnitten`, wenn MAX_ZEILEN erreicht. */
 async function ladeAlle<T>(
   query: QueryLike,
   args: { entity: string; fields: string[]; filters?: Record<string, unknown> },
@@ -63,10 +58,7 @@ export const FULFILLMENT_FELDER = [
   "items.quantity",
 ]
 
-/**
- * Alle Daten für den Lagerbestand. Fulfillments werden nur für vergangene
- * Stichtage geladen: erstellt ab Stichtag-Ende ODER storniert ab Stichtag-Ende.
- */
+/** Fulfillments braucht es nur für vergangene Stichtage. */
 export async function ladeLagerdaten(query: QueryLike, grenze: number | null) {
   const varianten = await ladeAlle<RohVariante>(
     query,
@@ -105,11 +97,7 @@ export async function ladeLagerdaten(query: QueryLike, grenze: number | null) {
   }
 }
 
-/**
- * Bestellungen für den Umsatzbericht: Bestelldatum im Jahr; für die
- * Zahlungsliste zusätzlich das Vorjahr (Zahlungen/Rückerstattungen im Jahr
- * zu Bestellungen des Vorjahres).
- */
+/** Für die Zahlungsliste zusätzlich das Vorjahr: Zahlungen im Jahr zu älteren Bestellungen. */
 export async function ladeBestellungen(query: QueryLike, jahr: number, mitVorjahr: boolean) {
   const von = mitVorjahr ? jahresGrenzen(jahr - 1).von : jahresGrenzen(jahr).von
   const bis = jahresGrenzen(jahr).bis

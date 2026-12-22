@@ -43,9 +43,7 @@ export interface OrderView {
   } | null> | null
   metadata?: Record<string, unknown> | null
   /**
-   * Abholung im Laden statt Versand. Setzt der Subscriber, nachdem er die
-   * Shipping Option geprüft hat (resolvePickup); fehlt das Feld, entscheiden
-   * die Marker an der Bestellung selbst (isPickupOrder).
+   * Setzt der Subscriber nach `resolvePickup`; fehlt es, entscheiden die Marker an der Bestellung.
    */
   pickup?: boolean
 }
@@ -61,7 +59,6 @@ export interface OrderMailSettings {
   backendUrl: string | undefined
 }
 
-/** Empfänger der Betreiber-Mail: kommagetrennt aus ORDER_NOTIFICATION_TO, sonst der Default. */
 export function orderNotificationRecipients(value: string | undefined): string[] {
   const list = (value ?? "")
     .split(",")
@@ -86,7 +83,6 @@ interface Line {
 
 const PLACEHOLDER_VARIANTS = new Set(["Standard", "Default", "Default variant"])
 
-/** Artikelname für die Mail: Produkt, dazu die Variante, wenn sie etwas aussagt. */
 export function itemLabel(item: OrderItem): string {
   const product = item.product_title || item.title || "Artikel"
   const variant =
@@ -133,11 +129,8 @@ function shippingLabel(order: OrderView): string {
 }
 
 /**
- * Der Adressblock der Kundenmails: bei Versand die Lieferadresse, bei
- * Abholung der Laden mit Abholzeiten. Die Lieferadresse einer Abholbestellung
- * ist die Ladenadresse selbst (die Storefront füllt sie so, weil Medusa eine
- * Adresse in der Service-Zone verlangt) — sie der Kundin als «Lieferadresse»
- * zu zeigen, wäre falsch.
+ * Die Lieferadresse einer Abholbestellung ist die Ladenadresse, weil Medusa eine Adresse in der
+ * Service-Zone verlangt. Sie als «Lieferadresse» zu zeigen, wäre falsch.
  */
 export function deliveryBlock(order: OrderView, address: OrderAddress | null | undefined): {
   title: string
@@ -249,15 +242,10 @@ export function renderOrderNotification(order: OrderView, settings: OrderMailSet
     .join(" ")
 
   const pickup = isPickup(order)
-  // Bei Abholung ist die «Lieferadresse» der Laden selbst — der Ort sagt dem
-  // Team nichts, der Hinweis «Abholung» dagegen alles: nicht verpacken für
-  // die Post, sondern bereitstellen und die Kundin benachrichtigen.
   const where = pickup ? ` – ${PICKUP_LABEL}` : city ? ` (${city})` : ""
   const pickupNote = `${PICKUP_LABEL}: nicht versenden. Bereitstellen und im Admin das Fulfillment anlegen – das schickt die Abholbereit-Mail.`
-  // Die volle Lieferadresse, damit das Paket direkt aus der Mail bereitgemacht
-  // werden kann. Nur hier in der Mail an den Betreiber, nie im Push: die Mail
-  // läuft über denselben Anbieter wie die Bestätigung an die Kundin, die die
-  // Adresse ohnehin enthält. Bei Abholung ist die Adresse der Laden selbst.
+  // Nur in der Mail an den Betreiber: Sie läuft über denselben Anbieter wie die Bestätigung an die
+  // Kundin.
   const address = pickup ? [] : addressLines(order.shipping_address)
 
   const subject = `Neue Bestellung ${nr} – ${formatChf(order.total)}${pickup ? ` – ${PICKUP_LABEL}` : ""}`

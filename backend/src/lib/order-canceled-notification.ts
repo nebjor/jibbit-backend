@@ -1,11 +1,6 @@
 /**
- * Inhalt der Storno-Mails: an die Kundschaft und kurz an den Betreiber.
- *
- * Medusas `cancelOrderWorkflow` erstattet erfasste Zahlungen beim Stornieren
- * selbst zurück und gibt nicht erfasste frei. Dafür kommt KEIN
- * `payment.refunded` (das löst nur die einzelne Rückerstattung im Admin aus),
- * die Storno-Mail ist also die einzige Nachricht zur Zahlung und muss den Satz
- * dazu selbst tragen.
+ * `cancelOrderWorkflow` erstattet erfasste Zahlungen selbst zurück, ohne `payment.refunded`
+ * auszulösen. Die Storno-Mail ist also die einzige Nachricht zur Zahlung.
  */
 
 import { grussHtml, grussText } from "./mail-gruss"
@@ -45,7 +40,7 @@ export interface PaymentSummary {
   refunded: number
 }
 
-/** Betrag aus Query-Ergebnissen: Zahl, Zeichenkette oder BigNumber-Objekt. */
+/** Zahl, Zeichenkette oder BigNumber-Objekt aus query.graph. */
 export function toAmount(value: unknown): number {
   if (value && typeof value === "object") {
     const big = value as { numeric?: unknown; value?: unknown }
@@ -59,7 +54,6 @@ function sum(entries: Array<PaymentAmount | null> | null | undefined): number {
   return (entries ?? []).reduce((total, entry) => total + toAmount(entry?.amount), 0)
 }
 
-/** Was für die Bestellung tatsächlich abgebucht und was davon schon erstattet wurde. */
 export function paymentSummary(order: CanceledOrderView): PaymentSummary {
   if (!Array.isArray(order.payment_collections)) {
     return { known: false, captured: 0, refunded: 0 }
@@ -75,11 +69,7 @@ export function paymentSummary(order: CanceledOrderView): PaymentSummary {
   return { known: true, captured, refunded }
 }
 
-/**
- * Der Satz zur Zahlung. Er stimmt in jedem Fall: Wurde abgebucht, kommt der
- * Betrag zurück; wurde nichts abgebucht, steht das da; sind die Zahlungsdaten
- * nicht bekannt, bleibt er bei «falls».
- */
+/** Muss in jedem Fall stimmen; sind die Zahlungsdaten nicht bekannt, bleibt er bei «falls». */
 export function paymentNote(order: CanceledOrderView): string {
   const { known, captured } = paymentSummary(order)
   if (!known) {
@@ -156,7 +146,6 @@ ${grussHtml()}`)
   return { subject, text, html }
 }
 
-/** Kurze Meldung an den Betreiber, mit dem Stand der Zahlung zum Nachprüfen. */
 export function renderOrderCanceledNotification(
   order: CanceledOrderView,
   settings: Pick<OrderMailSettings, "backendUrl">

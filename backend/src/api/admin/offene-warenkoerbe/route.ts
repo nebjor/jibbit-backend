@@ -1,13 +1,7 @@
 /**
- * GET /admin/offene-warenkoerbe — Warenkörbe, die nie zur Bestellung wurden.
- *
- * Auth: Admin-Routen sind standardmässig geschützt, hier ist nichts zu tun.
- * Rein lesend: keine Schreibzugriffe, keine E-Mails.
- *
- * Die Auswahl (offen + mindestens eine Position, neueste Aktivität zuerst,
- * Seitenzahl) macht eine SQL-Abfrage auf die Cart-Tabellen, weil sich
- * «hat Positionen» im Query-Graph nicht filtern lässt, ohne die
- * Seitenzählung zu verfälschen. Die Details der Seite lädt danach query.graph.
+ * GET /admin/offene-warenkoerbe
+ * Die Auswahl macht SQL auf die Cart-Tabellen: «hat Positionen» lässt sich in query.graph nicht
+ * filtern, ohne die Seitenzählung zu verfälschen.
  */
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"

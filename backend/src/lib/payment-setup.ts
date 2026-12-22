@@ -1,38 +1,8 @@
 /**
- * Zahlungs-Einrichtung prüfen — die reine Logik hinter
- * `src/scripts/check-payment-setup.ts`.
- *
- * ─── Warum es diese Datei gibt ────────────────────────────────────────────
- *
- * Die Kasse antwortet dem Kunden mit
- *
- *   «Die Zahlung liess sich nicht vorbereiten. Bitte nochmals versuchen.»
- *
- * wenn `POST /store/payment-collections/:id/payment-sessions` scheitert. Der
- * häufigste Grund ist NICHT ein Fehler in der Storefront, sondern eine
- * Region, die einen Zahlungsanbieter anbietet, den der laufende Prozess gar
- * nicht registriert hat. Medusa meldet das dann als
- *
- *   Unable to retrieve the payment provider with id: pp_zahls_zahls
- *
- * und antwortet der Storefront mit einem nackten 500 (`unknown_error`) —
- * ohne Hinweis darauf, was fehlt.
- *
- * ─── Warum `is_enabled` dabei NICHT hilft ─────────────────────────────────
- *
- * Man würde erwarten, dass ein nicht mehr registrierter Provider in der
- * Tabelle `payment_provider` auf `is_enabled = false` fällt. Auf Medusa
- * 2.13.6 passiert das NIE. Der Loader
- * (`@medusajs/payment/dist/loaders/providers.js`) liest die vorhandenen
- * Zeilen mit dem Filter `{ id: providersToLoad }` und setzt danach alles auf
- * `is_enabled = false`, was NICHT in `providersToLoad` steht — die Liste
- * enthält aber per Filter ausschliesslich Einträge AUS `providersToLoad`.
- * Der Zweig ist unerreichbar. Ein Provider, der einmal registriert war,
- * bleibt für immer `is_enabled = true`.
- *
- * Folge: weder die Storefront noch das Admin können der API ansehen, ob ein
- * Provider wirklich benutzbar ist. Deshalb dieser Abgleich gegen die
- * Umgebung des LAUFENDEN Prozesses.
+ * Die Kasse scheitert mit einem nackten 500, wenn die Region einen Zahlungsanbieter anbietet, den
+ * der laufende Prozess nicht registriert hat. `GET /store/payment-providers` filtert nicht nach
+ * `is_enabled`, die Storefront kann das also nicht erkennen. Deshalb der Abgleich gegen die
+ * Umgebung.
  */
 
 import {
@@ -43,22 +13,19 @@ import {
   ZAHLS_PROVIDER_ID,
 } from "./zahls-plugin"
 
-/** Medusas eingebauter Provider — autorisiert OHNE Geldfluss. Dev/CI. */
+/** Autorisiert ohne Geldfluss, nur für Dev und CI. */
 export const SYSTEM_DEFAULT_PROVIDER_ID = "pp_system_default"
 
 export interface RegionSetup {
   id: string
   name: string
   currencyCode: string
-  /** Provider-IDs, die an dieser Region hängen (`region_payment_provider`). */
   providerIds: string[]
 }
 
 export interface PaymentSetupInput {
   regions: RegionSetup[]
-  /** Provider-IDs, die dieser Prozess tatsächlich registriert hat. */
   registeredProviderIds: string[]
-  /** `process.env` des laufenden Backends. */
   env: ZahlsPluginEnv & {
     NODE_ENV?: string
   }
@@ -68,17 +35,13 @@ export type FindingLevel = "fehler" | "warnung" | "ok"
 
 export interface Finding {
   level: FindingLevel
-  /** Eine Zeile fürs Terminal. Enthält nie einen Schlüsselwert. */
+  /** Enthält nie einen Schlüsselwert. */
   text: string
 }
 
 /**
- * Die Provider-IDs, die ein Prozess mit dieser Umgebung registriert.
- *
- * `pp_system_default` registriert Medusas Payment-Modul immer selbst
- * (`loaders/providers.js`, `registrationFn(SystemPaymentProvider, …)`),
- * `pp_zahls_zahls` nur bei vollständiger ZAHLS_*-Konfiguration — genau die
- * Bedingung, die `medusa-config.ts` beim Start auswertet.
+ * `pp_system_default` registriert Medusa immer selbst; für `pp_zahls_zahls` gilt dieselbe Bedingung
+ * wie in medusa-config.ts.
  */
 export function expectedRegisteredProviders(
   env: PaymentSetupInput["env"],
@@ -90,11 +53,8 @@ export function expectedRegisteredProviders(
 }
 
 /**
- * Der Abgleich. Reine Funktion, damit die Aussage ohne laufendes Medusa
- * testbar ist.
- *
- * Reihenfolge der Befunde ist Absicht: zuerst das, was die Kasse gerade
- * kaputt macht, danach das, was sie demnächst kaputt macht.
+ * Reihenfolge der Befunde: zuerst, was die Kasse gerade blockiert, dann, was sie demnächst
+ * blockiert.
  */
 export function analysePaymentSetup(input: PaymentSetupInput): Finding[] {
   const { regions, registeredProviderIds, env } = input
@@ -116,9 +76,8 @@ export function analysePaymentSetup(input: PaymentSetupInput): Finding[] {
       })
     }
 
-    // Was der Storefront nach ihren eigenen Regeln übrig bleibt: in einer
-    // Produktionsumgebung weigert sie sich, pp_system_default zu nehmen
-    // (jibbit-frontend, lib/checkout/payment.ts, `systemDefaultAllowed`).
+    // In Produktion nimmt die Storefront pp_system_default nicht (jibbit-frontend,
+    // lib/checkout/payment.ts, `systemDefaultAllowed`).
     const brauchbar = region.providerIds.filter(
       (id) =>
         registered.has(id) && !(produktion && id === SYSTEM_DEFAULT_PROVIDER_ID),
@@ -168,9 +127,6 @@ export function analysePaymentSetup(input: PaymentSetupInput): Finding[] {
     })
   }
 
-  // Der häufigste Grund für «es fehlt ZAHLS_API_KEY»: die .env trägt noch den
-  // Namen aus der Zeit vor dem offiziellen Plugin (ZAHLS_API_SECRET). Der
-  // Hinweis nennt die Zeile, die umzubenennen ist — nur den Namen.
   for (const hinweis of zahlsEnvHinweise(env)) {
     findings.push({
       level: fehlendeEnv.length ? "fehler" : "warnung",
@@ -188,7 +144,6 @@ export function analysePaymentSetup(input: PaymentSetupInput): Finding[] {
   return findings
 }
 
-/** Beendet der Befund den Prozess mit Exit-Code 1? */
 export function hatFehler(findings: Finding[]): boolean {
   return findings.some((f) => f.level === "fehler")
 }

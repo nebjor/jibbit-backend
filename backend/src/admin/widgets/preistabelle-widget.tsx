@@ -1,9 +1,6 @@
 /**
- * Widget «Preistabelle»: der ganze Preis eines Produkts an einem Ort —
- * regulärer Preis (im Shop durchgestrichen) und Zeilen «ab Menge →
- * Stückpreis», optional mit Bezeichnung und Produktfoto je Zeile.
- * Speichermodell: src/lib/preistabelle.ts. Neues Produkt: wie gewohnt
- * «Erstellen», danach hier die Preistabelle ergänzen.
+ * Der ganze Preis eines Produkts an einem Ort: regulärer Preis und Staffel. Speichermodell:
+ * src/lib/preistabelle.ts
  */
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { DetailWidgetProps, HttpTypes } from "@medusajs/framework/types"

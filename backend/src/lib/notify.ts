@@ -2,11 +2,8 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 /**
- * Versand von E-Mails, der NIE wirft.
- *
- * Eine Benachrichtigung ist Beiwerk: eine Bestellung oder ein Reset-Request
- * darf nicht scheitern, weil der Mailserver klemmt. Fehler landen im Log —
- * ohne E-Mail-Adressen (Personendaten) und ohne Inhalt (Reset-Token).
+ * Wirft nie: Eine Bestellung darf nicht scheitern, weil der Mailserver klemmt. Fehler landen im
+ * Log, ohne E-Mail-Adressen (Personendaten) und ohne Inhalt (Reset-Token).
  */
 
 export interface EmailContent {
@@ -21,13 +18,9 @@ export interface EmailMessage {
   content: EmailContent
   trigger: string
   resourceId?: string
-  /** Wird in der Datenbank gespeichert — nur Unkritisches, niemals Tokens. */
+  /** Wird in der Datenbank gespeichert: nur Unkritisches, niemals Tokens. */
   data?: Record<string, unknown>
-  /**
-   * Schutz vor Doppelversand: Gibt es zu diesem Schlüssel schon eine
-   * erfolgreich versendete Notification, verschickt das Notification-Modul
-   * keine zweite. Fehlgeschlagene Versuche sperren nicht.
-   */
+  /** Schutz vor Doppelversand. Fehlgeschlagene Versuche sperren nicht. */
   idempotencyKey?: string
 }
 

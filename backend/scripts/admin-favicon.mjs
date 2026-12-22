@@ -1,27 +1,9 @@
 /**
- * Setzt das jibbit-Blatt als Favicon des Medusa-Admins.
- *
- * ─── WARUM ES DIESES SKRIPT BRAUCHT ────────────────────────────────────────
- *
- * Medusa 2.13.6 bietet KEINE Einstellung dafuer. Der Admin-Bundler schreibt
- * die HTML-Datei aus einer fest verdrahteten Vorlage
- * (@medusajs/admin-bundler/dist/index.js, writeHTMLFile) und setzt dort:
- *
- *     <link rel="icon" href="data:," data-placeholder-favicon />
- *
- * `data:,` ist eine leere Datenadresse — der Browser zeigt daraufhin sein
- * Standardsymbol, die Weltkugel. Im gesamten Bundler ist das die einzige
- * Erwaehnung von "favicon"; es gibt nichts zu konfigurieren.
- *
- * Deshalb wird die fertig gebaute Datei hier nachtraeglich angefasst. Das
- * laeuft als Teil von `npm run build` und damit auch im Docker-Bau.
- *
- * ─── WARUM ES LAUT SCHEITERT ───────────────────────────────────────────────
- *
- * Findet das Skript den Platzhalter nicht mehr, BRICHT es ab, statt still
- * weiterzulaufen. Sonst verschwaende das Favicon bei einem Medusa-Upgrade
- * unbemerkt wieder, und niemand wuesste warum. Ein lauter Fehler im Bau ist
- * die guenstigere Variante.
+ * Medusa hat keine Einstellung für das Favicon des Admins; der Bundler schreibt fest einen
+ * Platzhalter ins HTML (@medusajs/admin-bundler, writeHTMLFile). Er wird hier als Teil von `npm run
+ * build` ersetzt.
+ * Fehlt der Platzhalter, bricht das Skript ab: Sonst verschwände das Favicon bei einem
+ * Medusa-Upgrade unbemerkt.
  */
 
 import { copyFile, readFile, readdir, writeFile } from "node:fs/promises"
@@ -33,10 +15,8 @@ const HIER = dirname(fileURLToPath(import.meta.url))
 const WURZEL = resolve(HIER, "..")
 const ICON = join(WURZEL, "assets", "admin-favicon.png")
 
-/** Die Zeile, die Medusas Bundler erzeugt. */
 const PLATZHALTER = /<link rel="icon" href="data:," data-placeholder-favicon\s*\/?>/
 
-/** Sucht die gebaute index.html des Admins unterhalb von .medusa. */
 async function findeAdminHtml(start) {
   const stapel = [start]
   while (stapel.length) {
@@ -50,7 +30,7 @@ async function findeAdminHtml(start) {
     for (const e of eintraege) {
       const p = join(dir, e.name)
       if (e.isDirectory()) {
-        // node_modules im Bauverzeichnis ist gross und enthaelt nichts fuer uns.
+        // Gross und ohne Belang.
         if (e.name !== "node_modules") stapel.push(p)
       } else if (e.name === "index.html" && p.includes("admin")) {
         return p
