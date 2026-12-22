@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Hält die gepinnten Commit-Hashes der Actions aktuell.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # 0 heisst: keine Pull Requests für blosse Versionssprünge. Die für bekannte
+  # Lücken kommen trotzdem, sobald sie im GitHub-Konto eingeschaltet sind.
+  - package-ecosystem: npm
+    directories: ["/", /backend]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
