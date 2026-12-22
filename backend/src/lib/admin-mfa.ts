@@ -27,8 +27,8 @@ export const MELDUNG_2FA_ABGESCHALTET =
   "Dieses Konto lässt sich nur noch auf dem Server freigeben (docs/admin-2fa.md, «Notfall»)."
 
 /**
- * Medusas Grenze von 5 Versuchen gilt pro Anmeldung, und Anmeldungen gibt es
- * beliebig viele. Diese hier gilt pro Konto.
+ * Pro Konto, zählt auch richtige Codes. Medusas eigene Grenze pro Konto beginnt
+ * nach jedem richtigen Code wieder bei null.
  */
 const codeVersuche = createRateLimiter({ max: 10, windowMs: 15 * 60 * 1000 })
 
@@ -63,11 +63,13 @@ async function ladeStand(
     return null
   }
 
-  // `updated_at` der Anmeldung ändert sich mit dem Passwort, das des Faktors
-  // beim Einrichten: ältere Sitzungen und Token fallen dadurch weg.
-  const zuletztGeaendert = [faktor, ...(konto.provider_identities ?? [])]
-    .filter(Boolean)
-    .map((eintrag) => new Date((eintrag as { updated_at?: string | Date }).updated_at ?? NaN).getTime())
+  // Ältere Sitzungen und Token fallen weg, sobald sich das Passwort ändert oder
+  // ein neuer Faktor da ist. Beim Faktor nicht `updated_at`: das setzt Medusa bei
+  // jedem richtigen Code neu, eine zweite Anmeldung beendete sonst die erste.
+  const zuletztGeaendert = [
+    ...(faktor ? [(faktor as { created_at?: string | Date }).created_at] : []),
+    ...(konto.provider_identities ?? []).map((p) => (p as { updated_at?: string | Date }).updated_at),
+  ].map((zeit) => new Date(zeit ?? NaN).getTime())
   const bestandenAm = Date.parse(kontext.mfa_challenge_completed_at ?? "")
 
   return {
@@ -175,8 +177,7 @@ export async function schuetzeMfaVerwaltung(
 
 /**
  * Der Code beim Einrichten beweist den Faktor genauso wie einer beim Anmelden.
- * Ohne das käme der Admin nicht an die Notfall-Codes, die das Dashboard gleich
- * danach abholt.
+ * Ohne das müsste sich der Admin gleich nach dem Einrichten neu anmelden.
  */
 function schalteSitzungNachEinrichtungFrei(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const json = res.json.bind(res)

@@ -43,11 +43,13 @@ const NotfallCodes = ({ faktorId }: { faktorId: string }) => {
   const prompt = usePrompt()
   const queryClient = useQueryClient()
   const [codes, setCodes] = useState<string[]>([])
+  const [appCode, setAppCode] = useState("")
   const [notfallCode, setNotfallCode] = useState("")
 
   const erzeugen = useMutation({
-    mutationFn: () => sdk.auth.mfa.generateRecoveryCodes(),
+    mutationFn: () => sdk.auth.mfa.generateRecoveryCodes({ method: "totp", code: appCode.trim() }),
     onSuccess: ({ recovery_codes }) => setCodes(recovery_codes),
+    onSettled: () => setAppCode(""),
     onError: (e: Error) => toast.error(e.message),
   })
 
@@ -77,12 +79,31 @@ const NotfallCodes = ({ faktorId }: { faktorId: string }) => {
         <div>
           <Heading level="h2">Wiederherstellungscodes</Heading>
           <Text size="small" className="text-ui-fg-subtle">
-            Ersetzen den Code aus der App, wenn das Handy fehlt. Jeder gilt einmal.
+            Ersetzen den Code aus der App, wenn das Handy fehlt. Jeder gilt einmal. Neue gibt es mit
+            einem frischen Code aus der App.
           </Text>
         </div>
-        <Button size="small" variant="secondary" onClick={neueCodes} isLoading={erzeugen.isPending}>
-          Neue Codes
-        </Button>
+        <div className="flex gap-x-2">
+          <Input
+            size="small"
+            aria-label="Code aus der App"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            placeholder="Code aus der App"
+            value={appCode}
+            onChange={(e) => setAppCode(e.target.value)}
+          />
+          <Button
+            size="small"
+            variant="secondary"
+            className="shrink-0"
+            disabled={!appCode.trim()}
+            isLoading={erzeugen.isPending}
+            onClick={neueCodes}
+          >
+            Neue Codes
+          </Button>
+        </div>
       </div>
       {codes.length > 0 && (
         <div className="flex flex-col gap-y-3 px-6 py-4">

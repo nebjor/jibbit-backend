@@ -225,7 +225,7 @@ const OffeneWarenkoerbeSeite = () => {
                               <img
                                 src={i.thumbnail}
                                 alt=""
-                                className="h-8 w-8 rounded object-cover"
+                                className="h-8 w-8 rounded-sm object-cover"
                               />
                             ) : null}
                             <div>
