@@ -5,37 +5,21 @@ import { adminUrl, escapeHtml } from "./email-format"
 import { bereinige, formatZeit } from "./produktwunsch"
 import { publicUrl } from "./public-urls"
 
-/**
- * Anfrage für einen ausverkauften Artikel («Nachbestellung anfragen» auf der
- * Produktseite, wenn ALLE Varianten ausverkauft sind).
- *
- * Hier liegt alles ausser der Route selbst: Laden und Prüfen des Artikels,
- * die Sperre gegen doppelte Anfragen und die Mail an den Betreiber.
- */
-
 export const AUSVERKAUFT_ANFRAGE_TEMPLATE = "ausverkauft-anfrage"
 
 const STUNDE = 60 * 60 * 1000
 const TAG = 24 * STUNDE
 
-/** Grenzen der Route, Begründung im Kopf von api/store/ausverkauft-anfrage/route.ts. */
 export const AUSVERKAUFT_ANFRAGE_LIMITS = {
-  proAdresse: { max: 5, windowMs: STUNDE },
-  proEmail: { max: 5, windowMs: TAG },
+  proAdresse: { max: 10, windowMs: STUNDE },
   insgesamt: { max: 20, windowMs: STUNDE },
   duplikatMs: TAG,
 } as const
-
-// ---------------------------------------------------------------------------
-// Artikel laden und prüfen
-// ---------------------------------------------------------------------------
 
 type Query = Parameters<typeof getVariantAvailability>[0]
 
 export interface AnfrageVariante {
   id: string
-  title: string
-  sku: string | null
   ausverkauft: boolean
 }
 
@@ -48,8 +32,6 @@ export interface AnfrageProdukt {
 
 interface VarianteRoh {
   id: string
-  title?: string | null
-  sku?: string | null
   manage_inventory?: boolean | null
   allow_backorder?: boolean | null
 }
@@ -83,8 +65,6 @@ export async function ladeAnfrageProdukt(
       "status",
       "sales_channels.id",
       "variants.id",
-      "variants.title",
-      "variants.sku",
       "variants.manage_inventory",
       "variants.allow_backorder",
     ],
@@ -117,16 +97,10 @@ export async function ladeAnfrageProdukt(
     handle: p.handle ?? "",
     variants: roh.map((v) => ({
       id: v.id,
-      title: v.title ?? "",
-      sku: v.sku ?? null,
       ausverkauft: istAusverkauft(v, bestand[v.id]?.availability),
     })),
   }
 }
-
-// ---------------------------------------------------------------------------
-// Sperre gegen doppelte Anfragen
-// ---------------------------------------------------------------------------
 
 export interface DuplikatSperre {
   /** Wurde dieser Schlüssel im Zeitfenster schon gemerkt? */
@@ -171,22 +145,6 @@ export function createDuplikatSperre({ windowMs, maxKeys = 5_000 }: { windowMs: 
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mail an den Betreiber
-// ---------------------------------------------------------------------------
-
-export interface AnfrageMailInput {
-  produkt: { id: string; title: string; handle: string }
-  variante: { id: string; title: string; sku: string | null }
-  /** Hat der Artikel mehr als eine Variante? Dann gehört sie in den Betreff. */
-  mehrereVarianten: boolean
-  menge: number
-  /** Antwortadresse: aus dem Konto oder aus dem Formular. */
-  email: string
-  /** Gesetzt, wenn die Anfrage von einem angemeldeten Konto kommt. */
-  kunde?: { id: string; name?: string }
-}
-
 type UrlEnv = Partial<Record<"STORE_URL" | "MEDUSA_BACKEND_URL", string>>
 
 /** Ein Link, der nie wirft: lieber «–» in der Mail als gar keine Mail. */
@@ -198,54 +156,26 @@ function sicher(bau: () => string): string | undefined {
   }
 }
 
-export function ausverkauftAnfrageBetreff(input: AnfrageMailInput): string {
-  const titel = bereinige(input.produkt.title) || input.produkt.id
-  const variante = input.mehrereVarianten && input.variante.title ? ` (${bereinige(input.variante.title)})` : ""
-  return `Nachbestell-Anfrage: ${titel}${variante} – ${input.menge} Stk.`
-}
-
 export function renderAusverkauftAnfrage(
-  input: AnfrageMailInput,
+  produkt: Pick<AnfrageProdukt, "id" | "title" | "handle">,
   zeit: Date = new Date(),
   env: UrlEnv = process.env
 ): EmailContent {
-  const backend = publicUrl("MEDUSA_BACKEND_URL", env)
-  const adminProdukt = sicher(() =>
-    adminUrl(backend, `/products/${encodeURIComponent(input.produkt.id)}`).toString()
+  const name = bereinige(produkt.title) || produkt.id
+  const admin = sicher(() =>
+    adminUrl(publicUrl("MEDUSA_BACKEND_URL", env), `/products/${encodeURIComponent(produkt.id)}`).toString()
   )
-  const shopProdukt = input.produkt.handle
-    ? `${publicUrl("STORE_URL", env)}/products/${encodeURIComponent(input.produkt.handle)}`
-    : undefined
-  const adminKunde = input.kunde
-    ? sicher(() => adminUrl(backend, `/customers/${encodeURIComponent(input.kunde!.id)}`).toString())
+  const shop = produkt.handle
+    ? `${publicUrl("STORE_URL", env)}/products/${encodeURIComponent(produkt.handle)}`
     : undefined
 
-  const email = bereinige(input.email)
-  const absender = input.kunde
-    ? `${input.kunde.name ? `${bereinige(input.kunde.name)}, ` : ""}Kundenkonto`
-    : "Gast (ohne Konto)"
-
-  // [Beschriftung, Text, Link]
-  const felder: Array<[string, string, string | undefined]> = [
-    ["Artikel", bereinige(input.produkt.title) || input.produkt.id, undefined],
-    ["Variante", bereinige(input.variante.title) || "–", undefined],
-    ["SKU", input.variante.sku ? bereinige(input.variante.sku) : "–", undefined],
-    ["Menge", `${input.menge} Stk.`, undefined],
-    ["E-Mail", email, `mailto:${email}`],
-    ["Von", absender, adminKunde],
-    ["Im Admin", adminProdukt ?? "–", adminProdukt],
-    ["Im Shop", shopProdukt ?? "–", shopProdukt],
-    ["Zeit", formatZeit(zeit), undefined],
+  const titel = "Jemand möchte diesen ausverkauften Artikel wieder"
+  const felder: Array<[label: string, wert: string, link?: string]> = [
+    ["Artikel", name],
+    ["Im Admin", admin ?? "–", admin],
+    ["Im Shop", shop ?? "–", shop],
+    ["Zeit", formatZeit(zeit)],
   ]
-
-  const titel = "Anfrage für einen ausverkauften Artikel"
-  const text = [
-    titel,
-    "",
-    ...felder.map(([label, wert, link]) => (label === "Von" && link ? `${label}: ${wert} (${link})` : `${label}: ${wert}`)),
-    "",
-    "Unverbindlich: Die Kundin hat nichts bezahlt und nichts bestellt. Antworte direkt an die E-Mail-Adresse oben.",
-  ].join("\n")
 
   const rows = felder
     .map(([label, wert, link]) => {
@@ -256,12 +186,13 @@ export function renderAusverkauftAnfrage(
       )
     })
     .join("")
-  const html =
-    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111">` +
-    `<h2 style="margin:0 0 12px">${escapeHtml(titel)}</h2>` +
-    `<table style="border-collapse:collapse">${rows}</table>` +
-    `<p style="margin:16px 0 0;color:#555">Unverbindlich: Die Kundin hat nichts bezahlt und nichts bestellt. ` +
-    `Antworte direkt an die E-Mail-Adresse oben.</p></div>`
 
-  return { subject: ausverkauftAnfrageBetreff(input), text, html }
+  return {
+    subject: `Ausverkauft, aber gefragt: ${name}`,
+    text: [titel, "", ...felder.map(([label, wert]) => `${label}: ${wert}`)].join("\n"),
+    html:
+      `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111">` +
+      `<h2 style="margin:0 0 12px">${escapeHtml(titel)}</h2>` +
+      `<table style="border-collapse:collapse">${rows}</table></div>`,
+  }
 }
