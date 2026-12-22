@@ -14,6 +14,7 @@ import { schuetzePreistabelle } from "../lib/preistabelle-schutz"
 import { sperreVersendetBeiAbholung } from "../lib/abholung-schutz"
 import { sperreAlsGeliefertMarkieren } from "../lib/zugestellt-schutz"
 import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/validators"
+import { PostPasswortSchema } from "./admin/passwort/validators"
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
 import { PostProduktwunschSchema } from "./store/produktwunsch/validators"
 import { PostAusverkauftAnfrageSchema } from "./store/ausverkauft-anfrage/validators"
@@ -135,6 +136,12 @@ export default defineMiddlewares({
       matcher: "/admin/customers/:id/email",
       method: "POST",
       middlewares: [validateAndTransformBody(PostKundenEmailSchema)],
+    },
+    {
+      // Eigenes Passwort ändern, siehe docs/admin-2fa.md.
+      matcher: "/admin/passwort",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostPasswortSchema)],
     },
     {
       // «Als geliefert markieren» ist nicht vorgesehen, siehe lib/zugestellt-schutz.ts.

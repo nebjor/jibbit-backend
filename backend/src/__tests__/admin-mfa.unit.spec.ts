@@ -94,6 +94,21 @@ describe("Sperre vor /admin", () => {
     expect(await admin({ kontext, faktor: alt, konto: { ...KONTO, provider_identities: [] } })).toMatchObject({ offen: true })
   })
 
+  it("behält die Sitzung, in der das Passwort geändert wurde, aber nicht länger als sonst", async () => {
+    const konto = { ...KONTO, provider_identities: [{ updated_at: vor(MINUTE / 2) }] }
+    const kontext = { ...VOLL, passwort_geaendert_am: vor(MINUTE / 2) }
+    expect(await admin({ kontext, konto })).toMatchObject({ offen: true })
+
+    for (const zu of [
+      { kontext, konto: { ...KONTO, provider_identities: [{ updated_at: vor(0) }] } },
+      { kontext, konto, faktor: { ...FAKTOR, created_at: vor(0), updated_at: vor(0) } },
+      { kontext: { ...kontext, mfa_challenge_completed_at: null }, konto },
+      { kontext: { ...kontext, mfa_challenge_completed_at: vor(ADMIN_SITZUNG_MS + MINUTE) }, konto },
+    ]) {
+      expect(await admin(zu)).toMatchObject({ offen: false, status: 401 })
+    }
+  })
+
   it("lässt geheime API-Schlüssel durch, die Medusa schon geprüft hat", async () => {
     expect(await admin({ kontext: { actor_type: "api-key", actor_id: "apk_1" } })).toMatchObject({ offen: true })
   })
