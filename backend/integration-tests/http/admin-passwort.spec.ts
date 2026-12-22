@@ -120,6 +120,8 @@ medusaIntegrationTestRunner({
         expect(await status({ token })).toBe(200)
         expect(await status(anderesGeraet)).toBe(200)
 
+        // Medusa vergleicht auf die Sekunde: ohne Pause fiele eine alte Sitzung nicht auf.
+        await new Promise((weiter) => setTimeout(weiter, 1100))
         const eigene = cookieAus(await wechsel(zugang))
         expect(eigene.cookie).not.toBe(zugang.cookie)
         expect(await status(eigene)).toBe(200)

@@ -218,5 +218,11 @@ export async function behalteEigeneSitzung(req: AuthenticatedMedusaRequest) {
   await new Promise<void>((fertig, fehler) =>
     req.session.regenerate((e?: Error) => (e ? fehler(e) : fertig()))
   )
-  req.session.auth_context = { ...kontext, passwort_geaendert_am: new Date().toISOString() }
+  const jetzt = new Date()
+  req.session.auth_context = {
+    ...kontext,
+    passwort_geaendert_am: jetzt.toISOString(),
+    // Medusa selbst beendet Sitzungen, deren `iat` älter ist als das Passwort.
+    iat: Math.floor(jetzt.getTime() / 1000),
+  } as Kontext
 }
