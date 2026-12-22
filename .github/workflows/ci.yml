@@ -39,6 +39,52 @@ jobs:
       - name: Unit tests
         run: npm run test:unit --workspace=backend
 
+  # Die Pflicht-2FA im Admin gegen ein echtes Medusa. Mit Redis, weil dort auf
+  # dem Server die Sitzungen liegen.
+  admin-2fa:
+    name: Admin-2FA
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DB_HOST: localhost
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      REDIS_URL: redis://localhost:6379
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - id: modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            backend/node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Anmeldung durchspielen
+        run: npm run test:integration:http --workspace=backend -- --verbose --silent admin-2fa
+
   # Baut das Docker-Image, das auf dem Server läuft (mit `npm run build`, darum
   # steht der Build nicht noch einmal oben). Bei Pull Requests nur zur
   # Kontrolle; auf main landet es in der GitHub-Registry, und der Server lädt es

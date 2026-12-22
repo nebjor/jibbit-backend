@@ -1,4 +1,5 @@
 import {
+  authenticate,
   MedusaRequest,
   MedusaResponse,
   MedusaNextFunction,
@@ -7,6 +8,7 @@ import {
 import { defineMiddlewares } from "@medusajs/medusa"
 import { z } from "@medusajs/framework/zod"
 
+import { schuetzeMfaVerwaltung, verlangeZweitenFaktor } from "../lib/admin-mfa"
 import { sammleNachschubMetadataFehler } from "../lib/nachschub"
 import { schuetzePreistabelle } from "../lib/preistabelle-schutz"
 import { sperreVersendetBeiAbholung } from "../lib/abholung-schutz"
@@ -71,6 +73,16 @@ export function validateNachschubBody(
 
 export default defineMiddlewares({
   routes: [
+    // Pflicht-2FA, siehe docs/admin-2fa.md. Bewusst ohne `method`: nur dann
+    // laufen sie bei jeder Methode und vor allen Routen.
+    { matcher: "/admin", middlewares: [verlangeZweitenFaktor] },
+    {
+      matcher: "/auth/mfa",
+      middlewares: [
+        authenticate("user", ["session", "bearer"], { allowUnregistered: true, requireMfa: false }),
+        schuetzeMfaVerwaltung,
+      ],
+    },
     {
       // Alle Schreibzugriffe auf Produkte/Varianten (auch Batch).
       matcher: "/admin/products*",
