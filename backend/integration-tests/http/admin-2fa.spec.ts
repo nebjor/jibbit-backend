@@ -333,6 +333,54 @@ medusaIntegrationTestRunner({
         expect(await status({ token: neu })).toBe(401)
       })
 
+      it("ändert die eigene Login-Adresse nur mit Passwort und beendet danach alle Sitzungen", async () => {
+        const { email, secret, zugang, user_id } = await adminMitFaktor()
+        const token = await mitZweitemFaktor(email, richtigerCode(secret))
+        const anderer = await neuerAdmin()
+        const kundin = `kundin-${email}`
+        await ruf("POST", "/auth/customer/emailpass/register", {}, { email: kundin, password: PASSWORT })
+
+        const aendere = (data: object, z: Zugang = zugang) => ruf("POST", "/admin/users/me/email", z, data)
+        const adresse = async () =>
+          (await getContainer().resolve(Modules.USER).retrieveUser(user_id)).email
+        const neu = `neu-${email}`
+
+        for (const [data, meldung] of [
+          [{ email: neu, password: "falsch" }, "Passwort"],
+          [{ email: "keine-adresse", password: PASSWORT }, "@"],
+          [{ email, password: PASSWORT }, "bereits deine"],
+          [{ email: anderer.email.toUpperCase(), password: PASSWORT }, "anderen Admin"],
+          [{ email: kundin, password: PASSWORT }, "Kundenkonto"],
+        ] as const) {
+          const res = await aendere(data)
+          expect(res.status).toBe(400)
+          expect(res.data.message).toContain(meldung)
+        }
+        expect((await aendere({ email: neu })).status).toBe(400)
+        expect((await aendere({ email: neu, password: PASSWORT }, {})).status).toBe(401)
+        // Nichts davon hat etwas geändert oder die Sitzungen beendet.
+        expect(await adresse()).toBe(email)
+        expect(await status(zugang)).toBe(200)
+
+        const ok = await aendere({ email: ` ${neu.toUpperCase()} `, password: PASSWORT })
+        expect(ok).toMatchObject({ status: 200, data: { email: neu } })
+        expect(await adresse()).toBe(neu)
+        expect(await status(zugang)).toBe(401)
+        expect(await status({ token })).toBe(401)
+
+        expect((await passwort(email)).status).toBe(401)
+        // Die Anmeldung mit der neuen Adresse verlangt weiterhin den zweiten Faktor.
+        expect((await passwort(neu)).data).toMatchObject({ mfa_required: true })
+      })
+
+      it("bremst das Raten des Passworts beim Ändern der Login-Adresse", async () => {
+        const { email, zugang } = await adminMitFaktor()
+        const rate = () =>
+          ruf("POST", "/admin/users/me/email", zugang, { email: `neu-${email}`, password: "falsch" })
+        for (let i = 0; i < 10; i++) expect((await rate()).status).toBe(400)
+        expect((await rate()).status).toBe(429)
+      })
+
       it("Notausgang: das Skript entfernt den Faktor, alte Sitzungen bleiben zu", async () => {
         const { email, zugang, recovery_codes } = await adminMitFaktor()
 
