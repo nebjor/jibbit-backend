@@ -16,7 +16,11 @@
  *     die übersetzte Beschriftung (`orders.fulfillment.markAsShipped`), weil
  *     der Knopf weder `data-`-Attribut noch eigene Klasse hat. Bricht das
  *     bei einem Medusa-Update, ist der Knopf wieder sichtbar, aber wirkungslos:
- *     Der Server antwortet 403 (src/lib/abholung-schutz.ts).
+ *     Der Server antwortet 403 (src/lib/abholung-schutz.ts),
+ *   - zeigt am Fulfillment «Wartet auf Abholung» statt «Wartet auf Versand».
+ *     Beide Texte sind Medusas eigene (`orders.fulfillment.status.*`), also in
+ *     jeder Dashboard-Sprache übersetzt. Bricht das bei einem Medusa-Update,
+ *     steht dort wieder «Wartet auf Versand», sonst ändert sich nichts.
  *
  * Die Liste der Fulfillments kommt aus den Bestelldaten der Seite; nach
  * «Wurde abgeholt» lädt das Dashboard sie über die Query «orders» neu.
@@ -35,6 +39,8 @@ type AbholAntwort = { order_id: string; abholung: boolean; offen: string[] }
 
 const SCHLUESSEL_VERSENDET = "orders.fulfillment.markAsShipped"
 const MARKE = "data-abholung-versteckt"
+const SCHLUESSEL_WARTET_VERSAND = "orders.fulfillment.status.awaitingShipping"
+const SCHLUESSEL_WARTET_ABHOLUNG = "orders.fulfillment.status.awaitingPickup"
 
 const datum = (wert: string | Date | null | undefined) =>
   wert
@@ -85,6 +91,46 @@ const useVersendetAusblenden = (aktiv: boolean) => {
   }, [aktiv, t, i18n.language])
 }
 
+/**
+ * Schreibt den Status «Wartet auf Versand» in «Wartet auf Abholung» um, solange
+ * `aktiv`. Geändert wird nur der Inhalt des Textknotens, nie der Knoten selbst:
+ * So kann React ihn weiter aktualisieren (z. B. auf «Geliefert»).
+ */
+const useStatusAbholung = (aktiv: boolean) => {
+  const { t, i18n } = useTranslation()
+
+  useEffect(() => {
+    if (!aktiv) return
+    const versand = t(SCHLUESSEL_WARTET_VERSAND)
+    const abholung = t(SCHLUESSEL_WARTET_ABHOLUNG)
+    if (!versand || versand === SCHLUESSEL_WARTET_VERSAND) return
+    if (!abholung || abholung === SCHLUESSEL_WARTET_ABHOLUNG) return
+
+    const geaendert = new Set<ChildNode>()
+    const umschreiben = () => {
+      document.querySelectorAll("span").forEach((span) => {
+        span.childNodes.forEach((knoten) => {
+          if (knoten.nodeType !== Node.TEXT_NODE || knoten.nodeValue !== versand) return
+          knoten.nodeValue = abholung
+          geaendert.add(knoten)
+        })
+      })
+    }
+
+    umschreiben()
+    const beobachter = new MutationObserver(umschreiben)
+    // characterData: React ändert den Status im bestehenden Textknoten.
+    beobachter.observe(document.body, { childList: true, subtree: true, characterData: true })
+    return () => {
+      beobachter.disconnect()
+      // Für eine Versandbestellung danach wieder den echten Text zeigen.
+      geaendert.forEach((knoten) => {
+        if (knoten.nodeValue === abholung) knoten.nodeValue = versand
+      })
+    }
+  }, [aktiv, t, i18n.language])
+}
+
 const AbholungWidget = ({ data: order }: DetailWidgetProps<HttpTypes.AdminOrder>) => {
   const abfrage = useQuery({
     queryKey: ["orders", "abholung", order.id],
@@ -94,6 +140,7 @@ const AbholungWidget = ({ data: order }: DetailWidgetProps<HttpTypes.AdminOrder>
   const abholung = abfrage.data?.abholung === true
 
   useVersendetAusblenden(abholung)
+  useStatusAbholung(abholung)
 
   // Versandbestellung oder (noch) unbekannt: nichts zeigen. Schlägt die
   // Abfrage fehl, bleibt das Dashboard wie es ist; der Server sperrt trotzdem.

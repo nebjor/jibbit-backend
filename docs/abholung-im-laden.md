@@ -78,7 +78,8 @@ Rendern und Senden der Mail teilen sich beide Subscriber in `backend/src/lib/shi
 - Widget: `backend/src/admin/widgets/abholung-widget.tsx` (Zone `order.details.side.before`). Ob es eine
   Abholbestellung ist, fragt es den Server (`GET /admin/orders/:id/abholung`, entscheidet mit `resolvePickup()`, also
   mit allen drei Markern). Den Knopf «Als versendet markieren» findet es über die übersetzte Beschriftung
-  (`orders.fulfillment.markAsShipped`), wie `zugestellt-ausblenden-widget.tsx`.
+  (`orders.fulfillment.markAsShipped`), wie `zugestellt-ausblenden-widget.tsx`. Auf dieselbe Weise zeigt es am
+  Fulfillment «Wartet auf Abholung» / «Awaiting pickup» statt «Wartet auf Versand» / «Awaiting shipping».
 - Route: `POST /admin/orders/:id/abholung/:fulfillment_id/abgeholt` prüft Abholung, Zugehörigkeit des Fulfillments,
   storniert/schon abgeholt (`backend/src/lib/abholung.ts`) und ruft dann Medusas eigenen
   `markOrderFulfillmentAsDeliveredWorkflow` auf (`no_notification: true`). Der Workflow braucht kein vorheriges
