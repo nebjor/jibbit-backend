@@ -26,12 +26,25 @@ for (const name of ["STORE_CORS", "ADMIN_CORS", "AUTH_CORS"]) {
 
 const PASSWORT = "Test-Passwort-1"
 
-const richtigerCode = (secret: string): string => generateTotpCode({ secret })
+const SCHRITT_MS = 30_000
+const letzterSchritt = new Map<string, number>()
+
+/**
+ * Medusa nimmt jeden Code nur einmal an, darum bei jedem Aufruf der nächste
+ * freie. Einen Schritt voraus ist erlaubt, also höchstens zwei je Faktor.
+ */
+const richtigerCode = (secret: string): string => {
+  const jetzt = Math.floor(Date.now() / SCHRITT_MS)
+  const schritt = Math.max(jetzt, (letzterSchritt.get(secret) ?? 0) + 1)
+  if (schritt > jetzt + 1) throw new Error("Für diesen Faktor gibt es gerade keinen freien Code mehr.")
+  letzterSchritt.set(secret, schritt)
+  return generateTotpCode({ secret, timestamp: schritt * SCHRITT_MS })
+}
 
 /** Sicher falsch: keiner der Codes, die rund um jetzt gelten. */
 const falscherCode = (secret: string): string => {
   const gueltig = [-3, -2, -1, 0, 1, 2, 3].map((n) =>
-    generateTotpCode({ secret, timestamp: Date.now() + n * 30_000 })
+    generateTotpCode({ secret, timestamp: Date.now() + n * SCHRITT_MS })
   )
   return ["111111", "222222", "333333", "444444", "555555", "666666", "777777", "888888"].find(
     (code) => !gueltig.includes(code)
@@ -98,7 +111,8 @@ medusaIntegrationTestRunner({
       const faktor = await einrichten(zugang)
       const ok = await ruf("POST", faktor.url, zugang, { code: richtigerCode(faktor.secret) })
       expect(ok.status).toBe(200)
-      return { ...admin, zugang, ...faktor }
+      expect(ok.data.recovery_codes).toHaveLength(10)
+      return { ...admin, zugang, ...faktor, recovery_codes: ok.data.recovery_codes as string[] }
     }
 
     /** Zweiter Schritt der Anmeldung. */
@@ -110,8 +124,8 @@ medusaIntegrationTestRunner({
         { method, code }
       )
 
-    const mitZweitemFaktor = async (email: string, secret: string, password = PASSWORT) => {
-      const res = await pruefe(await passwort(email, password), richtigerCode(secret))
+    const mitZweitemFaktor = async (email: string, code: string, method = "totp", password = PASSWORT) => {
+      const res = await pruefe(await passwort(email, password), code, method)
       expect(res.status).toBe(200)
       return res.data.token as string
     }
@@ -143,6 +157,11 @@ medusaIntegrationTestRunner({
         for (const zugang of [{ token }, cookie]) {
           expect(await status(zugang)).toBe(401)
           expect(await status(zugang, "GET", "/admin/users/me")).toBe(200)
+          expect(await ruf("GET", "/admin/modules", zugang)).toMatchObject({
+            status: 200,
+            data: { modules: expect.arrayContaining([{ key: "user" }]) },
+          })
+          expect(await status(zugang, "GET", "/admin/modules/")).toBe(401)
           expect(await status(zugang, "GET", "/admin/users/me?fields=*")).toBe(401)
           expect(await status(zugang, "GET", "/admin/users/me/")).toBe(401)
           expect(await status(zugang, "POST", "/admin/users/me")).toBe(401)
@@ -189,6 +208,7 @@ medusaIntegrationTestRunner({
         for (const alt of [andereSitzung, { token: altesToken }]) {
           expect(await status(alt)).toBe(401)
           expect(await status(alt, "GET", "/admin/users/me")).toBe(401)
+          expect(await status(alt, "GET", "/admin/modules")).toBe(401)
           expect(await status(alt, "GET", "/auth/mfa/factors")).toBe(401)
           expect(await status(alt, "POST", "/auth/mfa/recovery-codes")).toBe(401)
           expect(await status(alt, "DELETE", `/auth/mfa/factors/${faktor.id}`)).toBe(401)
@@ -208,18 +228,21 @@ medusaIntegrationTestRunner({
       })
 
       it("prüft Codes beim Anmelden: falsch, zu oft falsch, richtig", async () => {
-        const { email, secret } = await adminMitFaktor()
+        const { email, secret, zugang } = await adminMitFaktor()
+        const code = richtigerCode(secret)
 
         const anmeldung = await passwort(email)
         for (let i = 0; i < 5; i++) {
           expect((await pruefe(anmeldung, falscherCode(secret))).status).toBe(400)
         }
         // Nach fünf Fehlern hilft auch der richtige Code nicht mehr.
-        expect((await pruefe(anmeldung, richtigerCode(secret))).status).toBe(400)
+        expect((await pruefe(anmeldung, code)).status).toBe(400)
 
-        const token = await mitZweitemFaktor(email, secret)
+        const token = await mitZweitemFaktor(email, code)
         expect(await status({ token })).toBe(200)
         expect(await status(await sitzung(token))).toBe(200)
+        // Die Anmeldung auf einem zweiten Gerät beendet die erste nicht.
+        expect(await status(zugang)).toBe(200)
 
         // Über neue Anmeldungen weiterraten geht nur bis zur Grenze pro Konto.
         const weitere = await passwort(email)
@@ -228,18 +251,32 @@ medusaIntegrationTestRunner({
           antworten.push((await pruefe(weitere, falscherCode(secret))).status)
         }
         expect(antworten).toEqual([400, 400, 429, 429])
-        expect((await pruefe(await passwort(email), richtigerCode(secret))).status).toBe(429)
+        expect((await pruefe(await passwort(email), code)).status).toBe(429)
       })
 
-      it("nimmt einen Notfall-Code genau einmal an", async () => {
-        const { email, zugang } = await adminMitFaktor()
-        const { recovery_codes } = (await ruf("POST", "/auth/mfa/recovery-codes", zugang, {})).data
-        expect(recovery_codes).toHaveLength(10)
+      it("nimmt einen Code aus der App genau einmal an", async () => {
+        const { email, secret } = await adminMitFaktor()
+        const code = richtigerCode(secret)
+        await mitZweitemFaktor(email, code)
+        expect((await pruefe(await passwort(email), code)).status).toBe(400)
+      })
 
-        const erste = await pruefe(await passwort(email), recovery_codes[0], "recovery_code")
+      it("nimmt einen Notfall-Code genau einmal an, neue gibt es nur mit Code aus der App", async () => {
+        const { email, zugang, secret, recovery_codes: alte } = await adminMitFaktor()
+        const erste = await pruefe(await passwort(email), alte[0], "recovery_code")
         expect(await status({ token: erste.data.token })).toBe(200)
-        const zweite = await pruefe(await passwort(email), recovery_codes[0], "recovery_code")
+        const zweite = await pruefe(await passwort(email), alte[0], "recovery_code")
         expect(zweite.status).toBe(400)
+
+        const neueCodes = (data: unknown) => ruf("POST", "/auth/mfa/recovery-codes", zugang, data)
+        expect((await neueCodes({})).status).toBe(400)
+        expect((await neueCodes({ method: "totp", code: falscherCode(secret) })).status).toBe(400)
+        const { recovery_codes: neue } = (await neueCodes({ method: "totp", code: richtigerCode(secret) })).data
+        expect(neue).toHaveLength(10)
+        expect(await status(zugang)).toBe(200)
+
+        expect((await pruefe(await passwort(email), alte[1], "recovery_code")).status).toBe(400)
+        await mitZweitemFaktor(email, neue[0], "recovery_code")
       })
 
       it("schaltet nur mit Code ab, und ein Passwort allein richtet danach nichts Neues ein", async () => {
@@ -265,8 +302,8 @@ medusaIntegrationTestRunner({
       })
 
       it("beendet alte Sitzungen und Token beim Passwortwechsel und beim Löschen des Admins", async () => {
-        const { email, secret, zugang, auth_identity_id } = await adminMitFaktor()
-        const token = await mitZweitemFaktor(email, secret)
+        const { email, secret, zugang, auth_identity_id, recovery_codes } = await adminMitFaktor()
+        const token = await mitZweitemFaktor(email, richtigerCode(secret))
         expect(await status({ token })).toBe(200)
 
         const { result: resetToken } = await generateResetPasswordTokenWorkflow(getContainer()).run({
@@ -286,7 +323,7 @@ medusaIntegrationTestRunner({
         const refresh = await ruf("POST", "/auth/token/refresh", { token })
         expect(await status({ token: refresh.data.token })).toBe(401)
 
-        const neu = await mitZweitemFaktor(email, secret, neuesPasswort)
+        const neu = await mitZweitemFaktor(email, recovery_codes[0], "recovery_code", neuesPasswort)
         expect(await status({ token: neu })).toBe(200)
 
         await getContainer().resolve(Modules.AUTH).updateAuthIdentities({
@@ -297,8 +334,7 @@ medusaIntegrationTestRunner({
       })
 
       it("Notausgang: das Skript entfernt den Faktor, alte Sitzungen bleiben zu", async () => {
-        const { email, zugang } = await adminMitFaktor()
-        const { recovery_codes } = (await ruf("POST", "/auth/mfa/recovery-codes", zugang, {})).data
+        const { email, zugang, recovery_codes } = await adminMitFaktor()
 
         await zuruecksetzen({ container: getContainer(), args: [`email=${email}`] })
         expect(await status(zugang)).toBe(200)
