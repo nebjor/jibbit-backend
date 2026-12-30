@@ -171,6 +171,22 @@ services:
       # ausgeliefert, die Schnappschuesse enthalten Einstandspreise.
       BUCHHALTUNG_DIR: /app/buchhaltung
 
+      # Nachbestellung beim Grosshaendler (docs/nachbestellung.md).
+      # Zugangsdaten NUR in der .env auf dem Server — dieses Repo ist oeffentlich.
+      # Ohne NACHBESTELLUNG_MODUS=live wird nie wirklich bestellt (Probelauf).
+      NACHBESTELLUNG_MODUS: ${NACHBESTELLUNG_MODUS:-probelauf}
+      NACHBESTELLUNG_MAX_BETRAG: ${NACHBESTELLUNG_MAX_BETRAG:-}
+      NACHBESTELLUNG_MAX_MENGE: ${NACHBESTELLUNG_MAX_MENGE:-}
+      NACHBESTELLUNG_SECRET: ${NACHBESTELLUNG_SECRET:-}
+      # Protokoll im gesicherten Buchhaltungs-Volume, nicht unter /app/static.
+      NACHBESTELLUNG_DIR: /app/buchhaltung/nachbestellungen
+      HEMAGNOVA_EMAIL: ${HEMAGNOVA_EMAIL:-}
+      HEMAGNOVA_PASSWORT: ${HEMAGNOVA_PASSWORT:-}
+      HEMAGNOVA_VERSANDART: ${HEMAGNOVA_VERSANDART:-}
+      HEMAGNOVA_ZAHLART: ${HEMAGNOVA_ZAHLART:-}
+      KNISTERMANN_EMAIL: ${KNISTERMANN_EMAIL:-}
+      KNISTERMANN_PASSWORT: ${KNISTERMANN_PASSWORT:-}
+
       # Nur fuer einen lokalen Mailfaenger. Bei NODE_ENV=production ignoriert
       # der SMTP-Provider den Schalter hart.
       SMTP_ALLOW_INSECURE: ${SMTP_ALLOW_INSECURE:-}

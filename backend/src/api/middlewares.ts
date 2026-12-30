@@ -14,6 +14,7 @@ import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/valid
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
 import { PostProduktwunschSchema } from "./store/produktwunsch/validators"
 import { PostBestellungLoeschenSchema } from "./admin/orders/[id]/loeschen/validators"
+import { PostBestellenSchema, PostVorschauSchema } from "./admin/nachbestellung/validators"
 
 const addressSchema = z.object({
   postal_code: z.string().min(4, "Postal code is required (min 4 chars)"),
@@ -115,6 +116,17 @@ export default defineMiddlewares({
       matcher: "/admin/orders/:id/loeschen",
       method: "POST",
       middlewares: [validateAndTransformBody(PostBestellungLoeschenSchema)],
+    },
+    {
+      // Nachbestellung beim Grosshändler, siehe docs/nachbestellung.md.
+      matcher: "/admin/nachbestellung/vorschau",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostVorschauSchema)],
+    },
+    {
+      matcher: "/admin/nachbestellung/bestellen",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostBestellenSchema)],
     },
     {
       // E-Mail-Adresse korrigieren, siehe docs/kunden-email-aendern.md.
