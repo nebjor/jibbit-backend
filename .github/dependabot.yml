@@ -1,0 +1,97 @@
+# Dependabot: wöchentliche Versions-Updates für npm und GitHub Actions.
+#
+# Diese Datei regelt nur VERSIONS-Updates. Sicherheits-Updates (ein PR je
+# Advisory, sofort statt montags) und Dependabot-Alerts werden in den
+# Repository-Einstellungen eingeschaltet: Settings → Advanced Security.
+#
+# Ziel: wenige, zusammengehörige PRs statt einer Flut. Deshalb Gruppen, ein
+# Limit offener PRs und eine Wartefrist für frisch veröffentlichte Versionen.
+
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    # ZWEI Verzeichnisse, weil es zwei Lockfiles gibt:
+    #
+    #   /         Workspace-Root. package-lock.json dort gilt für CI und lokale
+    #             Entwicklung und deckt den Workspace `backend` mit ab.
+    #   /backend  backend/package-lock.json gilt allein für den Docker-Build
+    #             (Build-Context ist nur backend/, siehe backend/Dockerfile,
+    #             «Workspace-Falle»).
+    #
+    # Nur «/» würde backend/package.json und die Root-Lockfile anheben, die
+    # Docker-Lockfile aber stehen lassen: CI wäre grün, das Image liesse sich
+    # nicht mehr bauen. Mit beiden Verzeichnissen und Gruppen fasst Dependabot
+    # die Änderungen je Gruppe in EINEM PR über beide Verzeichnisse zusammen.
+    #
+    # Netz darunter: Der Job «npm audit» in workflows/security.yml prüft mit
+    # `npm ci --dry-run`, dass die Docker-Lockfile zu backend/package.json
+    # passt, und schlägt sonst fehl.
+    directories:
+      - "/"
+      - "/backend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    open-pull-requests-limit: 5
+    # Neue Versionen erst nach 7 Tagen vorschlagen. Kompromittierte npm-Pakete
+    # werden meist innert Tagen zurückgezogen; so landen sie nicht per PR hier.
+    # Gilt nicht für Sicherheits-Updates, die kommen weiterhin sofort.
+    cooldown:
+      default-days: 7
+    groups:
+      # Reihenfolge zählt: Ein Paket landet in der ERSTEN Gruppe, die passt.
+      #
+      # Alle @medusajs/*-Pakete müssen auf derselben Version stehen (exakt
+      # gepinnt in backend/package.json). Deshalb ohne Einschränkung auf
+      # minor/patch: auch ein Major kommt als ein gemeinsamer PR.
+      # Nie blind mergen: Ein Medusa-Update heisst Migrationen fahren und Module,
+      # Routen und Workflows nachtesten (docs/zahls-plugin.md, «Alternative:
+      # Projekt auf 2.18.0 heben»). Der PR ist das Signal, nicht die Arbeit.
+      medusa:
+        patterns:
+          - "@medusajs/*"
+      # Alles Übrige: Minor und Patch zusammen in einem PR. Major-Updates
+      # bleiben einzeln, damit jedes für sich geprüft werden kann.
+      # Das Zahlungs-Plugin ist ausgenommen und kommt immer als eigener PR.
+      minor-und-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@zahls/*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Das Medusa-Admin läuft auf React 18 (@medusajs/dashboard 2.22.2 verlangt
+      # react ^18.3.1). React 19 erst, wenn Medusa es verlangt.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      # @types/node folgt der Node-Version der Laufzeit (engines, Dockerfile),
+      # nicht dem neuesten Major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    # «/» heisst hier: alle Workflows unter .github/workflows.
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    cooldown:
+      default-days: 7
+    groups:
+      # Alle Actions in einem PR.
+      actions:
+        patterns:
+          - "*"

@@ -1,0 +1,173 @@
+name: Security
+
+# Sicherheits-Scans, getrennt von ci.yml: CI sagt, ob der Code funktioniert,
+# dieser Workflow, ob er oder seine Abhängigkeiten angreifbar sind.
+#
+# Was blockiert (roter Check) und was nur meldet:
+#   CodeQL              meldet unter Security → Code scanning; der Job selbst
+#                       wird nur rot, wenn die Analyse nicht durchläuft.
+#   Gitleaks            blockiert. Ein Secret im öffentlichen Repo duldet keinen
+#                       Aufschub.
+#   Dependency Review   blockiert PRs, die NEUE Lücken ab «high» einführen.
+#   npm audit           meldet nur (Begründung am Job).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Montag 04:23 UTC. Neue Advisories und neue CodeQL-Regeln treffen auch
+    # Code, der sich nicht geändert hat; ohne Zeitplan fiele das erst beim
+    # nächsten Push auf. Krumme Minute: zur vollen Stunde stauen sich die Läufe.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+# Kein Job erbt Rechte. Jeder holt sich unten genau das, was er braucht.
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL
+    # Bewusst ubuntu-24.04 statt ubuntu-latest: Der Wochenlauf hat keinen
+    # Code-Unterschied, der einen Fehlschlag erklären könnte. Ein Image-Wechsel
+    # (ubuntu-latest zeigt inzwischen auf 26.04) wäre die einzige Variable,
+    # also bleibt sie fest. Auf 24.04 sind Docker und Node 22 vorinstalliert,
+    # mehr brauchen die Jobs nicht. Gilt für alle Jobs hier. Dependabot hebt
+    # Runner-Labels nicht an: von Hand nachziehen, bevor GitHub 24.04 abkündigt.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # Ergebnisse nach Security → Code scanning hochladen
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # nach dem Checkout braucht kein Schritt mehr Git-Zugriff
+
+      # JavaScript/TypeScript braucht keinen Build: CodeQL liest die Quellen direkt.
+      # Deshalb auch kein `npm ci` und damit keine Install-Skripte in diesem Job.
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript
+
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # ganze Historie, alle Branches und Tags, nicht nur der letzte Commit
+          persist-credentials: false
+
+      # Gitleaks direkt als Container statt über gitleaks/gitleaks-action:
+      # Die Action steht unter einer proprietären Lizenz und verlangt für
+      # Organisationen einen Lizenzschlüssel (für persönliche Konten nicht).
+      # Das Programm selbst ist MIT-lizenziert und braucht keinen Schlüssel;
+      # so bleibt der Job unverändert, falls das Repo in eine Organisation zieht.
+      # Ausserdem prüft die Action bei push/pull_request nur die neuen Commits,
+      # dieser Aufruf jedes Mal die ganze Historie.
+      #
+      # --redact: Die Logs eines öffentlichen Repos sind öffentlich. Ohne den
+      # Schalter stünde ein Fund im Klartext im Log.
+      #
+      # Falscher Alarm (z. B. ein Testwert in src/__tests__): Der Lauf nennt je
+      # Fund einen «Fingerprint». Diese Zeile in eine Datei .gitleaksignore im
+      # Repo-Root eintragen, mit Kommentar, warum der Fund harmlos ist.
+      # Echter Fund: Schlüssel beim Anbieter sofort ersetzen. Aus der Historie
+      # eines öffentlichen Repos lässt er sich nicht zuverlässig entfernen.
+      - name: Scan full history
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo --redact --no-banner --verbose
+
+  dependency-review:
+    name: Dependency Review
+    # Vergleicht die Abhängigkeiten von Basis und PR; ausserhalb eines PRs gibt
+    # es nichts zu vergleichen.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Blockiert nur, was der PR NEU einführt, also das, was sich im PR auch
+      # beheben lässt. Standard-Scope der Action ist «runtime»: Lücken in reinen
+      # Dev-Abhängigkeiten werden gezeigt, lassen den Check aber grün.
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    # Kein setup-node und kein `npm ci`: `npm audit` liest nur die Lockfile.
+    # Das Image ubuntu-24.04 bringt Node 22 mit, dieselbe Linie wie ci.yml und
+    # backend/Dockerfile.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # MELDET NUR, blockiert nicht. Begründung:
+      # `npm audit` bewertet den ganzen Bestand, nicht die Änderung. Eine neue
+      # Advisory zu einem Paket tief im Medusa-Baum würde jeden PR und jeden
+      # Wochenlauf rot färben, bis Medusa selbst nachzieht; das kann Wochen
+      # dauern und lässt sich hier nicht beheben. Ein dauerhaft roter Check
+      # wird überlesen, und dann auch an dem Tag, an dem er etwas Neues meldet.
+      # Die Sperre für neu eingeführte Lücken ist der Job «Dependency Review».
+      # Blockierend machen: `|| echo …` entfernen.
+      - name: npm audit (workspace lockfile)
+        run: |
+          npm audit --audit-level=high --omit=dev \
+            || echo "::warning title=npm audit (workspace lockfile)::Lücken ab «high» in Produktions-Abhängigkeiten, oder der Abruf schlug fehl. Details im Log dieses Schritts."
+
+      # Der Docker-Build sieht nur backend/ und nutzt backend/package-lock.json
+      # (backend/Dockerfile, «Workspace-Falle»). Innerhalb des Repos würde npm
+      # den Workspace-Root finden und wieder die Root-Lockfile lesen; deshalb
+      # die drei Dateien in ein leeres Verzeichnis kopieren, wie es der
+      # Dockerfile-Kommentar beschreibt.
+      - name: Isolate Docker lockfile
+        run: |
+          mkdir "$RUNNER_TEMP/docker-lock"
+          cp backend/package.json backend/package-lock.json backend/.npmrc "$RUNNER_TEMP/docker-lock/"
+
+      # BLOCKIERT. Kein Ermessensfall wie eine Advisory: Passt die Lockfile
+      # nicht zu backend/package.json, bricht `npm ci` im Image-Build ab. Das
+      # ist zweimal passiert (Commits 04efb1d, 794762c) und droht bei jedem
+      # Dependabot-PR, der nur die Root-Lockfile anfasst. --dry-run installiert
+      # nichts und führt keine Skripte aus.
+      - name: Docker lockfile in sync with backend/package.json
+        working-directory: ${{ runner.temp }}/docker-lock
+        run: npm ci --dry-run --ignore-scripts --no-audit --no-fund
+
+      # Die Root-`overrides` (proxy-addr, body-parser) gelten für diese Lockfile
+      # nicht; sie kann deshalb andere Funde haben als die Workspace-Lockfile.
+      - name: npm audit (Docker lockfile)
+        working-directory: ${{ runner.temp }}/docker-lock
+        run: |
+          npm audit --audit-level=high --omit=dev \
+            || echo "::warning title=npm audit (Docker lockfile)::Lücken ab «high» in Produktions-Abhängigkeiten, oder der Abruf schlug fehl. Details im Log dieses Schritts."
