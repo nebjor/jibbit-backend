@@ -14,6 +14,11 @@ import { PostPreistabelleSchema } from "./admin/products/[id]/preistabelle/valid
 import { PostKundenEmailSchema } from "./admin/customers/[id]/email/validators"
 import { PostProduktwunschSchema } from "./store/produktwunsch/validators"
 import { PostBestellungLoeschenSchema } from "./admin/orders/[id]/loeschen/validators"
+import {
+  PostBelegDatenSchema,
+  PostBelegSchema,
+  PostBestaetigenSchema,
+} from "./admin/belege/validators"
 
 const addressSchema = z.object({
   postal_code: z.string().min(4, "Postal code is required (min 4 chars)"),
@@ -115,6 +120,24 @@ export default defineMiddlewares({
       matcher: "/admin/orders/:id/loeschen",
       method: "POST",
       middlewares: [validateAndTransformBody(PostBestellungLoeschenSchema)],
+    },
+    {
+      // Beleg-Inbox, siehe docs/belege.md. Die Datei kommt als Base64 im
+      // JSON (max. 15 MB Datei ≈ 20 MB Text), deshalb das höhere Limit.
+      matcher: "/admin/belege",
+      method: "POST",
+      bodyParser: { sizeLimit: "25mb" },
+      middlewares: [validateAndTransformBody(PostBelegSchema)],
+    },
+    {
+      matcher: "/admin/belege/:id",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostBelegDatenSchema)],
+    },
+    {
+      matcher: "/admin/belege/:id/bestaetigen",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PostBestaetigenSchema)],
     },
     {
       // E-Mail-Adresse korrigieren, siehe docs/kunden-email-aendern.md.
